@@ -1,0 +1,51 @@
+---
+name: online-shop
+description: "Loyiha 4: Onlayn do‘kon — bot, mobil ilova va backend, Uzum va Asaxiy kabi — loyihani bosqichma-bosqich qurish tartibi. Shu loyihada keyingi bosqichni boshlash, bosqichni yakunlash yoki holatni tekshirish so'ralganda ishlatiladi."
+---
+
+# Loyiha 4: Onlayn do‘kon — bot, mobil ilova va backend, Uzum va Asaxiy kabi — ish tartibi
+
+## Qanday ishlanadi
+
+1. Pastdagi ro'yxatdan birinchi belgilanmagan bosqich topiladi.
+2. Boshlashdan oldin bosqich rejasi qisqa aytiladi va unga tegishli TZ bandlari (CLAUDE.md) qayta o'qiladi.
+3. Faqat shu bosqich bajariladi — keyingisiga o'tib ketilmaydi.
+4. «Tayyor» mezoni amalda tekshiriladi (ishga tushirib, sinab ko'rib), taxmin bilan emas.
+5. Natija va qanday tekshirilgani ko'rsatiladi; foydalanuvchi tasdiqlagach bosqich `[x]` qilinadi va commit taklif etiladi.
+
+## Bosqichlar
+
+- [ ] **1. Arxitektura va dizayn**
+  - Ish: Monorepo skeleti, arxitektura rasmi, ERD, API shartnomasi.
+  - Tayyor: Rasm va shartnoma tasdiqlangan.
+- [ ] **2. Backend: katalog va auth**
+  - Ish: Kategoriya, mahsulot (rasm, narx, qoldiq, qidiruv), ro'yxatdan o'tish/login, admin CRUD.
+  - Tayyor: Katalog va admin CRUD Postman'da ishlaydi.
+- [ ] **3. Backend: savat va buyurtma**
+  - Ish: Savat, buyurtma berish, holatlar, qoldiqni kamaytirish, buyurtmalar tarixi.
+  - Tayyor: Qoldiqdan ortiq buyurtma rad etiladi; holat o'tishlari sinalgan.
+- [ ] **4. Docker Compose**
+  - Ish: Backend, baza va bot uchun compose, `.env.example`.
+  - Tayyor: `docker compose up` bitta buyruqda hammasini ko'taradi.
+- [ ] **5. Telegram bot**
+  - Ish: Yangi buyurtmada adminga, holat o'zgarganda xaridorga xabar — API orqali.
+  - Tayyor: Ikkala xabarnoma real botda keladi.
+- [ ] **6. Mobil ilova**
+  - Ish: Katalog, qidiruv, savat, buyurtma, tarix; loading/bo'sh/xato holatlari.
+  - Tayyor: Xaridor oqimi telefonda boshidan oxirigacha o'tadi.
+- [ ] **7. Xavfsizlik va testlar**
+  - Ish: Rate limit, token saqlash, mobil ilovada kamida 5 ta test.
+  - Tayyor: Testlar yashil; xavfsizlik bandlari tekshirilgan.
+- [ ] **8. Topshirish**
+  - Ish: Serverga deploy, APK, bot username, README (arxitektura, ishga tushirish, test akkauntlar).
+  - Tayyor: Toza mashinada README bo'yicha loyiha ko'tariladi.
+
+## Yakuniy tekshiruv
+
+Topshirishdan oldin CLAUDE.md'dagi «Topshirish» va «Baholash» bo'limlari band-band solishtiriladi; bajarilmagan band bo'lsa ochiq aytiladi.
+
+## Qarorlar jurnali
+
+Bosqichlar davomida qabul qilingan muhim tanlovlar shu yerga sana bilan yoziladi.
+
+- (hali yo'q)
