@@ -118,8 +118,20 @@ stateDiagram-v2
 | Transport | Lokal ishga tushirishda HTTP (`:8080`; Android'da faqat debug build uchun cleartext ruxsati). Serverga deployda (8-bosqich) backend oldida HTTPS reverse-proxy (Caddy) turadi va APK `https://` manzil bilan yig'iladi |
 | Bot ↔ DB | Bot konteyneriga DB o'zgaruvchilari berilmaydi |
 
-## 5. Ishga tushirish (4-bosqichda to'ldiriladi)
+## 5. Ishga tushirish (Docker Compose)
 
 ```
-docker compose up -d --build   →  db → backend (healthy) → bot
+docker compose up -d --build   →  db (healthy) → backend (healthy) → bot
 ```
+
+| Servis | Image | Healthcheck | Tarmoq | Eslatma |
+|---|---|---|---|---|
+| `db` | `postgres:16-alpine` | `pg_isready` | `db-net` | Portni hostga ochmaydi; volume `pgdata` |
+| `backend` | `backend/Dockerfile` | `/actuator/health` | `db-net`, `bot-net` | `8080` hostga; volume `uploads` (`/data/uploads`) |
+| `bot` | `bot/Dockerfile` | `/actuator/health` | `bot-net` | Faqat `BACKEND_URL`, `BOT_SERVICE_TOKEN` va Telegram o'zgaruvchilari |
+
+- Ikki alohida tarmoq: `db-net` (db ↔ backend) va `bot-net` (backend ↔ bot). Bot `db` ni tarmoq darajasida ham ko'rmaydi.
+- `depends_on: condition: service_healthy` tartibni ta'minlaydi: backend db tayyor bo'lgach, bot backend tayyor bo'lgach ishga tushadi.
+- Dockerfile multi-stage: `eclipse-temurin:21-jdk` da Maven build, `eclipse-temurin:21-jre` da ishga tushish, root bo'lmagan `app` foydalanuvchi.
+- Maxfiy qiymatlar faqat `.env` dan (`.env.example` namuna); majburiylari bo'sh bo'lsa compose xato beradi.
+- Compose'da `POSTGRES_*` backend'ga `DB_*` sifatida uzatiladi.

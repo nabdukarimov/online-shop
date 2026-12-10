@@ -1,0 +1,19 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: bot
+
+bot:
+  backend-url: ${BACKEND_URL:http://localhost:8080}
+  service-token: ${BOT_SERVICE_TOKEN:}
+  telegram-token: ${TELEGRAM_BOT_TOKEN:}
+  telegram-username: ${TELEGRAM_BOT_USERNAME:}
+  admin-chat-id: ${ADMIN_CHAT_ID:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
