@@ -9,8 +9,20 @@ bot:
   backend-url: ${BACKEND_URL:http://localhost:8080}
   service-token: ${BOT_SERVICE_TOKEN:}
   telegram-token: ${TELEGRAM_BOT_TOKEN:}
+  telegram-api-url: ${TELEGRAM_API_URL:https://api.telegram.org}
   telegram-username: ${TELEGRAM_BOT_USERNAME:}
   admin-chat-id: ${ADMIN_CHAT_ID:}
+
+logging:
+  level:
+    # Telegram tokeni so'rov URL'ida (/bot<TOKEN>/...). Bu paketlar DEBUG'da to'liq URL'ni logga yozadi,
+    # shuning uchun INFO'da qotirilgan: DEBUG yoqilsa ham token logga chiqmaydi.
+    org.springframework.web.client: INFO
+    org.springframework.http.client: INFO
+    org.apache.hc: INFO
+    java.net.http: INFO
+    jdk.internal.httpclient: INFO
+    sun.net.www.protocol.http: INFO
 
 management:
   endpoints:

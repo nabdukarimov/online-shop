@@ -60,6 +60,7 @@ services:
       BACKEND_URL: ${BACKEND_URL:-http://backend:8080}
       BOT_SERVICE_TOKEN: ${BOT_SERVICE_TOKEN:?BOT_SERVICE_TOKEN .env da kerak (openssl rand -hex 32)}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_API_URL: ${TELEGRAM_API_URL:-https://api.telegram.org}
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
       ADMIN_CHAT_ID: ${ADMIN_CHAT_ID:-}
     healthcheck:
