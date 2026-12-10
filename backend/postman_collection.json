@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "Onlayn do'kon — backend (2-bosqich: katalog va auth)",
-    "description": "docs/api.md bo'yicha. Kolleksiya Collection Runner / newman bilan boshidan oxirigacha ketma-ket ishlaydi — toza bazada ham, qayta-qayta ham (xaridor telefoni va kategoriya/mahsulot nomlari har safar unikal).\n\nIshga tushirish (rasm fayli nisbiy yo'l bilan olinadi, shuning uchun backend/ papkasidan):\n  cd backend && npx -y newman run postman_collection.json\nyoki repo ildizidan: npx -y newman run backend/postman_collection.json --working-dir backend\n\nO'zgaruvchilar: baseUrl, adminPhone, adminPassword — ilovaga berilgan ADMIN_PHONE / ADMIN_PASSWORD bilan bir xil bo'lsin. Qolganlari (tokenlar, id'lar) skriptlar tomonidan to'ldiriladi.\n\n423 ACCOUNT_LOCKED va 429 TOO_MANY_REQUESTS bu yerda ataylab tekshirilmaydi: IP limiti (daqiqasiga 10 login) to'lib, keyingi so'rovlar va qayta ishga tushirish buziladi. Ular JUnit testlarida bor (AuthIntegrationTest).",
+    "name": "Onlayn do'kon — backend (2–3-bosqich: katalog, auth, savat, buyurtma, bot)",
+    "description": "docs/api.md bo'yicha. Kolleksiya Collection Runner / newman bilan boshidan oxirigacha ketma-ket ishlaydi — toza bazada ham, qayta-qayta ham (xaridor telefoni va kategoriya/mahsulot nomlari har safar unikal).\n\nIshga tushirish (rasm fayli nisbiy yo'l bilan olinadi, shuning uchun backend/ papkasidan):\n  cd backend && npx -y newman run postman_collection.json --env-var botToken=<BOT_SERVICE_TOKEN>\nyoki repo ildizidan: npx -y newman run backend/postman_collection.json --working-dir backend\n\nO'zgaruvchilar: baseUrl, adminPhone, adminPassword — ilovaga berilgan ADMIN_PHONE / ADMIN_PASSWORD bilan bir xil bo'lsin; botToken — ilovaning BOT_SERVICE_TOKEN qiymati (kolleksiyada saqlanmaydi, --env-var bilan beriladi). Qolganlari (tokenlar, id'lar) skriptlar tomonidan to'ldiriladi.\n\n423 ACCOUNT_LOCKED va 429 TOO_MANY_REQUESTS bu yerda ataylab tekshirilmaydi: IP limiti (daqiqasiga 10 login) to'lib, keyingi so'rovlar va qayta ishga tushirish buziladi. Ular JUnit testlarida bor (AuthIntegrationTest).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -67,6 +67,70 @@
     },
     {
       "key": "imageUrl",
+      "value": ""
+    },
+    {
+      "key": "botToken",
+      "value": ""
+    },
+    {
+      "key": "productVersion",
+      "value": ""
+    },
+    {
+      "key": "staleProductVersion",
+      "value": ""
+    },
+    {
+      "key": "orderProductId",
+      "value": ""
+    },
+    {
+      "key": "orderProductVersion",
+      "value": ""
+    },
+    {
+      "key": "orderId",
+      "value": ""
+    },
+    {
+      "key": "order2Id",
+      "value": ""
+    },
+    {
+      "key": "order3Id",
+      "value": ""
+    },
+    {
+      "key": "customer2Phone",
+      "value": ""
+    },
+    {
+      "key": "customer2Token",
+      "value": ""
+    },
+    {
+      "key": "linkCode",
+      "value": ""
+    },
+    {
+      "key": "chatId",
+      "value": ""
+    },
+    {
+      "key": "eventId",
+      "value": ""
+    },
+    {
+      "key": "pendingEventIds",
+      "value": ""
+    },
+    {
+      "key": "lockChatId",
+      "value": ""
+    },
+    {
+      "key": "wrongCodeStatuses",
       "value": ""
     }
   ],
@@ -1045,7 +1109,9 @@
                   "const r = pm.response.json();",
                   "pm.test('maydonlar', () => { pm.expect(r.id).to.be.a('number'); pm.expect(r.categoryId).to.eql(Number(pm.collectionVariables.get('categoryId'))); pm.expect(r.price).to.eql(12500000); pm.expect(r.stock).to.eql(5); });",
                   "pm.test('available=true, active=true, rasm yo\\'q', () => { pm.expect(r.available).to.eql(true); pm.expect(r.active).to.eql(true); pm.expect(r.imageUrl).to.eql(null); });",
-                  "pm.collectionVariables.set('productId', r.id);"
+                  "pm.test('version 0', () => pm.expect(r.version).to.eql(0));",
+                  "pm.collectionVariables.set('productId', r.id);",
+                  "pm.collectionVariables.set('productVersion', r.version);"
                 ]
               }
             }
@@ -1360,14 +1426,14 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"categoryId\": {{categoryId}},\n  \"name\": \"{{productName}}\",\n  \"price\": 14000000,\n  \"stock\": 3,\n  \"active\": true\n}",
+              "raw": "{\n  \"categoryId\": {{categoryId}},\n  \"name\": \"{{productName}}\",\n  \"price\": 14000000,\n  \"stock\": 3,\n  \"active\": true,\n  \"version\": {{productVersion}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "description": "200 · 400 · 404"
+            "description": "200 · 400 (version yo'q) · 404 · 409 PRODUCT_MODIFIED (version eskirgan)"
           },
           "event": [
             {
@@ -1386,7 +1452,66 @@
                 "exec": [
                   "pm.test('Status 200', () => pm.response.to.have.status(200));",
                   "const r = pm.response.json();",
-                  "pm.test('yangilandi', () => { pm.expect(r.name).to.eql(pm.collectionVariables.get('productName')); pm.expect(r.price).to.eql(14000000); pm.expect(r.stock).to.eql(3); pm.expect(r.available).to.eql(true); });"
+                  "pm.test('yangilandi', () => { pm.expect(r.name).to.eql(pm.collectionVariables.get('productName')); pm.expect(r.price).to.eql(14000000); pm.expect(r.stock).to.eql(3); pm.expect(r.available).to.eql(true); });",
+                  "pm.test('version oshdi', () => pm.expect(r.version).to.eql(Number(pm.collectionVariables.get('productVersion')) + 1));",
+                  "pm.collectionVariables.set('staleProductVersion', pm.collectionVariables.get('productVersion'));",
+                  "pm.collectionVariables.set('productVersion', r.version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mahsulot: eski version bilan tahrirlash -> 409 PRODUCT_MODIFIED",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/products/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "products",
+                "{{productId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": {{categoryId}},\n  \"name\": \"{{productName}}\",\n  \"price\": 1,\n  \"stock\": 99,\n  \"active\": true,\n  \"version\": {{staleProductVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Admin mahsulotni ko'rgandan keyin u o'zgargan (boshqa tahrir yoki buyurtma) — qoldiq ustidan yozilmaydi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code PRODUCT_MODIFIED', () => pm.expect(pm.response.json().code).to.eql('PRODUCT_MODIFIED'));"
                 ]
               }
             }
@@ -2129,6 +2254,2945 @@
                 "exec": [
                   "pm.test('Status 200', () => pm.response.to.have.status(200));",
                   "pm.test('o\\'chirilgan mahsulot katalogda yo\\'q', () => pm.expect(pm.response.json().items.map(p => p.id)).to.not.include(Number(pm.collectionVariables.get('productId'))));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Savat",
+      "item": [
+        {
+          "name": "Bot: oldingi ishga tushirishlardan qolgan hodisalarni ack qilish",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Bot-Token",
+                "value": "{{botToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bot/events?limit=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bot",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Tayyorlov: takroriy ishga tushirishda navbat faqat shu ishga tushirish hodisalaridan iborat bo'lsin."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const events = pm.response.json();",
+                  "events.forEach(e => pm.sendRequest({ url: pm.variables.get('baseUrl') + '/api/bot/events/' + e.id + '/ack', method: 'POST', header: { 'X-Bot-Token': pm.variables.get('botToken') } }, (err, res) => pm.test('ack ' + e.id, () => { pm.expect(err).to.eql(null); pm.expect(res.code).to.eql(204); })));",
+                  "if (events.length === 100) { postman.setNextRequest(pm.info.requestName); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Savat: tokensiz -> 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('code UNAUTHORIZED', () => pm.expect(pm.response.json().code).to.eql('UNAUTHORIZED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buyurtma uchun mahsulot yaratish (qoldiq 3) -> 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "products"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": {{categoryId}},\n  \"name\": \"Buyurtma mahsuloti {{runId}}\",\n  \"price\": 250000,\n  \"stock\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set('orderProductId', r.id);",
+                  "pm.collectionVariables.set('orderProductVersion', r.version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Savat: bo'sh -> 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('bo\\'sh', () => { pm.expect(r.items).to.eql([]); pm.expect(r.totalAmount).to.eql(0); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buyurtma: bo'sh savat -> 400 CART_EMPTY",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Ali Valiyev\",\n  \"phone\": \"+998901234567\",\n  \"address\": \"Toshkent, Chilonzor 9-kvartal, 12-uy\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code CART_EMPTY', () => pm.expect(pm.response.json().code).to.eql('CART_EMPTY'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Savatga qo'shish (3 dona) -> 200",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items/{{orderProductId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart",
+                "items",
+                "{{orderProductId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"quantity\": 3 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('qator va summa', () => { pm.expect(r.items).to.have.length(1); pm.expect(r.items[0].quantity).to.eql(3); pm.expect(r.items[0].lineTotal).to.eql(750000); pm.expect(r.totalAmount).to.eql(750000); pm.expect(r.items[0].available).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Savat: miqdorni kamaytirish (2) -> 200, summa yangilandi",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items/{{orderProductId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart",
+                "items",
+                "{{orderProductId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"quantity\": 2 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('summa 500000', () => { pm.expect(r.items[0].quantity).to.eql(2); pm.expect(r.totalAmount).to.eql(500000); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Savat: qoldiqdan ko'p (4) -> 409 INSUFFICIENT_STOCK",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items/{{orderProductId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart",
+                "items",
+                "{{orderProductId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"quantity\": 4 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code INSUFFICIENT_STOCK', () => pm.expect(pm.response.json().code).to.eql('INSUFFICIENT_STOCK'));",
+                  "const d = pm.response.json().details[0];",
+                  "pm.test('details', () => { pm.expect(d.productId).to.eql(Number(pm.collectionVariables.get('orderProductId'))); pm.expect(d.requested).to.eql(4); pm.expect(d.available).to.eql(3); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Savat: miqdor 0 -> 400",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items/{{orderProductId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart",
+                "items",
+                "{{orderProductId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"quantity\": 0 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code VALIDATION_ERROR', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Savat: o'chirilgan mahsulot -> 404",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart",
+                "items",
+                "{{productId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"quantity\": 1 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('code NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Savatdan o'chirish -> 200 (yo'q qatorni o'chirish ham 200)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items/{{productId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart",
+                "items",
+                "{{productId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('asosiy qator joyida', () => pm.expect(pm.response.json().items).to.have.length(1));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Buyurtma",
+      "item": [
+        {
+          "name": "Buyurtma: validatsiya (ism/telefon/manzil) -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"\",\n  \"phone\": \"901234567\",\n  \"address\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code VALIDATION_ERROR', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'));",
+                  "const f = pm.response.json().details.map(d => d.field);",
+                  "pm.test('uchala maydon', () => pm.expect(f).to.include.members(['customerName', 'phone', 'address']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buyurtma berish -> 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Ali Valiyev\",\n  \"phone\": \"+998901234567\",\n  \"address\": \"Toshkent, Chilonzor 9-kvartal, 12-uy\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.test('NEW, yetkazishda to\\'lov', () => { pm.expect(r.status).to.eql('NEW'); pm.expect(r.paymentMethod).to.eql('CASH_ON_DELIVERY'); });",
+                  "pm.test('qator va summa', () => { pm.expect(r.items[0].quantity).to.eql(2); pm.expect(r.items[0].unitPrice).to.eql(250000); pm.expect(r.totalAmount).to.eql(500000); });",
+                  "pm.collectionVariables.set('orderId', r.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Qoldiq kamaydi (3 -> 1)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products/{{orderProductId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "{{orderProductId}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('stock 1', () => pm.expect(pm.response.json().stock).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Savat buyurtmadan keyin bo'sh",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('bo\\'sh', () => pm.expect(pm.response.json().items).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin: buyurtmadan oldingi version bilan tahrir -> 409 PRODUCT_MODIFIED",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/products/{{orderProductId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "products",
+                "{{orderProductId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": {{categoryId}},\n  \"name\": \"Buyurtma mahsuloti {{runId}}\",\n  \"price\": 250000,\n  \"stock\": 3,\n  \"version\": {{orderProductVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Buyurtma version'ni oshirdi — admin eski qoldiq (3) ni ustidan yozib yubora olmaydi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code PRODUCT_MODIFIED', () => pm.expect(pm.response.json().code).to.eql('PRODUCT_MODIFIED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin: joriy version'ni olish",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/products?categoryId={{categoryId}}&size=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "categoryId",
+                  "value": "{{categoryId}}"
+                },
+                {
+                  "key": "size",
+                  "value": "50"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json().items.find(i => i.id === Number(pm.collectionVariables.get('orderProductId')));",
+                  "pm.test('topildi, version oshgan', () => { pm.expect(p).to.be.an('object'); pm.expect(p.version).to.be.above(Number(pm.collectionVariables.get('orderProductVersion'))); });",
+                  "pm.collectionVariables.set('orderProductVersion', p.version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Savatga 1 dona qo'shish (qoldiq 1) -> 200",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items/{{orderProductId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart",
+                "items",
+                "{{orderProductId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"quantity\": 1 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin: qoldiqni 0 qilish (joriy version) -> 200",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/products/{{orderProductId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "products",
+                "{{orderProductId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": {{categoryId}},\n  \"name\": \"Buyurtma mahsuloti {{runId}}\",\n  \"price\": 250000,\n  \"stock\": 0,\n  \"version\": {{orderProductVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('stock 0', () => pm.expect(pm.response.json().stock).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buyurtma: qoldiqdan ortiq -> 409 INSUFFICIENT_STOCK",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Ali Valiyev\",\n  \"phone\": \"+998901234567\",\n  \"address\": \"Toshkent, Chilonzor 9-kvartal, 12-uy\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code INSUFFICIENT_STOCK', () => pm.expect(pm.response.json().code).to.eql('INSUFFICIENT_STOCK'));",
+                  "const d = pm.response.json().details[0];",
+                  "pm.test('details', () => { pm.expect(d.requested).to.eql(1); pm.expect(d.available).to.eql(0); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rad etilgan buyurtmadan keyin savat saqlangan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('1 qator, available=false', () => { pm.expect(r.items).to.have.length(1); pm.expect(r.items[0].available).to.eql(false); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tarix -> 200, yangisi birinchi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/my",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "my"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('bitta buyurtma, itemCount 2', () => { pm.expect(r.totalItems).to.eql(1); pm.expect(r.items[0].id).to.eql(Number(pm.collectionVariables.get('orderId'))); pm.expect(r.items[0].itemCount).to.eql(2); pm.expect(r.items[0].status).to.eql('NEW'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buyurtma tafsiloti -> 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/my/{{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "my",
+                "{{orderId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('mahsulotlar bor', () => pm.expect(pm.response.json().items).to.have.length(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ikkinchi xaridor ro'yxatdan o'tadi -> 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Vali Aliyev\",\n  \"phone\": \"{{customer2Phone}}\",\n  \"password\": \"{{customerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('customer2Phone', '+99891' + String(Math.floor(Math.random() * 1e7)).padStart(7, '0'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('customer2Token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IDOR: boshqa xaridorning buyurtmasi -> 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/my/{{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "my",
+                "{{orderId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer2Token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('code NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ikkinchi xaridor tarixi bo'sh",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/my",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "my"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer2Token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('bo\\'sh', () => pm.expect(pm.response.json().totalItems).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8. Admin — buyurtmalar (CRM, holatlar)",
+      "item": [
+        {
+          "name": "CRM: status=NEW filtri -> 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders?status=NEW&size=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "NEW"
+                },
+                {
+                  "key": "size",
+                  "value": "50"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('faqat NEW, bizniki bor', () => { pm.expect(r.items.every(i => i.status === 'NEW')).to.eql(true); pm.expect(r.items.map(i => i.id)).to.include(Number(pm.collectionVariables.get('orderId'))); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CRM: buyurtma + xaridor -> 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders/{{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "{{orderId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('customer', () => pm.expect(r.customer.phone).to.eql(pm.collectionVariables.get('customerPhone')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CRM: customer token -> 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('code FORBIDDEN', () => pm.expect(pm.response.json().code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Holat: customer token -> 403",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders/{{orderId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"CONFIRMED\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Holat: NEW -> DELIVERED (qadam o'tkazish) -> 409",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders/{{orderId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"DELIVERED\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code INVALID_STATUS_TRANSITION', () => pm.expect(pm.response.json().code).to.eql('INVALID_STATUS_TRANSITION'));",
+                  "const d = pm.response.json().details;",
+                  "pm.test('details', () => { pm.expect(d.from).to.eql('NEW'); pm.expect(d.to).to.eql('DELIVERED'); pm.expect(d.allowed).to.eql(['CONFIRMED', 'CANCELLED']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Holat: NEW -> CONFIRMED -> 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders/{{orderId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"CONFIRMED\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('holat CONFIRMED', () => pm.expect(pm.response.json().status).to.eql('CONFIRMED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Holat: CONFIRMED -> DELIVERING -> 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders/{{orderId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"DELIVERING\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('holat DELIVERING', () => pm.expect(pm.response.json().status).to.eql('DELIVERING'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Holat: DELIVERING -> CANCELLED (bekor qilish) -> 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders/{{orderId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"CANCELLED\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('holat CANCELLED', () => pm.expect(pm.response.json().status).to.eql('CANCELLED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Qoldiq qaytdi (0 + 2 = 2)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products/{{orderProductId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "{{orderProductId}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('stock 2', () => pm.expect(pm.response.json().stock).to.eql(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Holat: CANCELLED -> NEW -> 409",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders/{{orderId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"NEW\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code INVALID_STATUS_TRANSITION', () => pm.expect(pm.response.json().code).to.eql('INVALID_STATUS_TRANSITION'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Holat: CANCELLED -> CANCELLED (qayta bekor) -> 409",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders/{{orderId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"CANCELLED\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code INVALID_STATUS_TRANSITION', () => pm.expect(pm.response.json().code).to.eql('INVALID_STATUS_TRANSITION'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Qoldiq ikkinchi marta qaytmadi (2)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products/{{orderProductId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "{{orderProductId}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('stock 2', () => pm.expect(pm.response.json().stock).to.eql(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buyurtma 2 (savatda saqlangan 1 dona) -> 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Ali Valiyev\",\n  \"phone\": \"+998901234567\",\n  \"address\": \"Toshkent, Chilonzor 9-kvartal, 12-uy\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('order2Id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buyurtma 2: NEW -> CONFIRMED -> 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders/{{order2Id}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "{{order2Id}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"CONFIRMED\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('holat CONFIRMED', () => pm.expect(pm.response.json().status).to.eql('CONFIRMED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buyurtma 2: CONFIRMED -> DELIVERING -> 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders/{{order2Id}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "{{order2Id}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"DELIVERING\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('holat DELIVERING', () => pm.expect(pm.response.json().status).to.eql('DELIVERING'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buyurtma 2: DELIVERING -> DELIVERED -> 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders/{{order2Id}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "{{order2Id}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"DELIVERED\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('holat DELIVERED', () => pm.expect(pm.response.json().status).to.eql('DELIVERED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buyurtma 2: DELIVERED -> CANCELLED -> 409",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders/{{order2Id}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "{{order2Id}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"CANCELLED\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code INVALID_STATUS_TRANSITION', () => pm.expect(pm.response.json().code).to.eql('INVALID_STATUS_TRANSITION'));",
+                  "pm.test('allowed bo\\'sh', () => pm.expect(pm.response.json().details.allowed).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tarix: holatlar yangilangan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/my",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "my"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('yangisi birinchi: DELIVERED, keyin CANCELLED', () => { pm.expect(r.items[0].id).to.eql(Number(pm.collectionVariables.get('order2Id'))); pm.expect(r.items[0].status).to.eql('DELIVERED'); pm.expect(r.items[1].status).to.eql('CANCELLED'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "9. Telegram va bot (X-Bot-Token)",
+      "item": [
+        {
+          "name": "Bot: tokensiz -> 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/bot/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bot",
+                "events"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('code UNAUTHORIZED', () => pm.expect(pm.response.json().code).to.eql('UNAUTHORIZED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bot: noto'g'ri token -> 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Bot-Token",
+                "value": "notogri-{{runId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bot/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bot",
+                "events"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bot: admin JWT bilan -> 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/bot/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bot",
+                "events"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bot token boshqa yo'lda ishlamaydi (/api/me) -> 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Bot-Token",
+                "value": "{{botToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Telegram: bog'lash kodi -> 200",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/telegram-link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "telegram-link"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('6 belgi, chalkash belgisiz', () => pm.expect(r.code).to.match(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/));",
+                  "pm.test('deepLink', () => pm.expect(r.deepLink).to.match(/^https:\\/\\/t\\.me\\/.+\\?start=/).and.include(r.code));",
+                  "pm.collectionVariables.set('linkCode', r.code);",
+                  "pm.collectionVariables.set('chatId', String(100000000 + Math.floor(Math.random() * 899999999)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bot: Telegram'ni bog'lash -> 200",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Bot-Token",
+                "value": "{{botToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bot/telegram-link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bot",
+                "telegram-link"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"code\": \"{{linkCode}}\", \"chatId\": {{chatId}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('fullName', () => pm.expect(pm.response.json().fullName).to.eql('Ali Valiyev'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bot: o'sha kod qayta -> 404 (bir martalik)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Bot-Token",
+                "value": "{{botToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bot/telegram-link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bot",
+                "telegram-link"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"code\": \"{{linkCode}}\", \"chatId\": {{chatId}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('code NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bot: alohida chatdan 5 noto'g'ri koddan keyin -> 429 TOO_MANY_REQUESTS",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Bot-Token",
+                "value": "{{botToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bot/telegram-link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bot",
+                "telegram-link"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"code\": \"{{linkCode}}\", \"chatId\": {{lockChatId}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Alohida (tasodifiy) chat: asosiy chatId va keyingi so'rovlar blokka tushmaydi.",
+                  "const lockChatId = String(1000000000 + Math.floor(Math.random() * 899999999));",
+                  "pm.collectionVariables.set('lockChatId', lockChatId);",
+                  "pm.collectionVariables.set('wrongCodeStatuses', '');",
+                  "const statuses = [];",
+                  "// 'O' alifboda yo'q — bu kod hech qachon haqiqiy bo'lmaydi.",
+                  "const sendWrong = (i) => {",
+                  "  if (i >= 5) { pm.collectionVariables.set('wrongCodeStatuses', statuses.join(',')); return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.collectionVariables.get('baseUrl') + '/api/bot/telegram-link',",
+                  "    method: 'POST',",
+                  "    header: { 'Content-Type': 'application/json', 'X-Bot-Token': pm.variables.get('botToken') },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ code: 'WRONG' + i, chatId: Number(lockChatId) }) }",
+                  "  }, (err, res) => { statuses.push(err ? 'ERR' : res.code); sendWrong(i + 1); });",
+                  "};",
+                  "sendWrong(0);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('5 ta noto\\'g\\'ri kod -> 404', () => pm.expect(pm.collectionVariables.get('wrongCodeStatuses')).to.eql('404,404,404,404,404'));",
+                  "pm.test('Status 429', () => pm.response.to.have.status(429));",
+                  "pm.test('Retry-After sarlavhasi', () => pm.expect(Number(pm.response.headers.get('Retry-After'))).to.be.above(0));",
+                  "pm.test('code TOO_MANY_REQUESTS', () => pm.expect(pm.response.json().code).to.eql('TOO_MANY_REQUESTS'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Me: telegramLinked=true",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('bog\\'langan', () => pm.expect(pm.response.json().telegramLinked).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Savatga 1 dona -> 200",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items/{{orderProductId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cart",
+                "items",
+                "{{orderProductId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"quantity\": 1 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buyurtma 3 -> 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Ali Valiyev\",\n  \"phone\": \"+998901234567\",\n  \"address\": \"Toshkent, Chilonzor 9-kvartal, 12-uy\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('order3Id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buyurtma 3: NEW -> CONFIRMED -> 200 (xaridor bog'langan — hodisa yoziladi)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders/{{order3Id}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "orders",
+                "{{order3Id}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"CONFIRMED\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('holat CONFIRMED', () => pm.expect(pm.response.json().status).to.eql('CONFIRMED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bot: hodisalar -> 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Bot-Token",
+                "value": "{{botToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bot/events?limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bot",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Bu ishga tushirishdagi hodisalar: 3 ta NEW_ORDER va faqat bitta ORDER_STATUS_CHANGED (1- va 2-buyurtma holatlari o'zgarganda xaridor hali bog'lanmagan edi)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const ev = pm.response.json();",
+                  "const id = k => Number(pm.collectionVariables.get(k));",
+                  "pm.test('id o\\'sish tartibida', () => { for (let i = 1; i < ev.length; i++) pm.expect(ev[i].id).to.be.above(ev[i - 1].id); });",
+                  "const newOrders = ev.filter(e => e.type === 'NEW_ORDER').map(e => e.payload.orderId);",
+                  "pm.test('NEW_ORDER: uchala buyurtma', () => pm.expect(newOrders).to.include.members([id('orderId'), id('order2Id'), id('order3Id')]));",
+                  "const first = ev.find(e => e.type === 'NEW_ORDER' && e.payload.orderId === id('orderId'));",
+                  "pm.test('NEW_ORDER payload (US-4.7)', () => { pm.expect(first.payload.totalAmount).to.eql(500000); pm.expect(first.payload.address).to.include('Chilonzor'); pm.expect(first.payload.items[0].quantity).to.eql(2); pm.expect(first.payload.items[0].name).to.include('Buyurtma mahsuloti'); });",
+                  "const changed = ev.filter(e => e.type === 'ORDER_STATUS_CHANGED');",
+                  "pm.test('ORDER_STATUS_CHANGED faqat bog\\'langan xaridorga (US-4.6)', () => { pm.expect(changed).to.have.length(1); pm.expect(changed[0].payload.orderId).to.eql(id('order3Id')); pm.expect(changed[0].payload.status).to.eql('CONFIRMED'); pm.expect(String(changed[0].payload.telegramChatId)).to.eql(pm.collectionVariables.get('chatId')); });",
+                  "pm.collectionVariables.set('eventId', ev[0].id);",
+                  "pm.collectionVariables.set('pendingEventIds', JSON.stringify(ev.slice(1).map(e => e.id)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bot: ack -> 204",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Bot-Token",
+                "value": "{{botToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bot/events/{{eventId}}/ack",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bot",
+                "events",
+                "{{eventId}}",
+                "ack"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Bot Telegram'ga yuborgach ack qiladi. Qolgan hodisalar ham (skript ichida) ack qilinadi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204', () => pm.response.to.have.status(204));",
+                  "JSON.parse(pm.collectionVariables.get('pendingEventIds')).forEach(eid => pm.sendRequest({ url: pm.variables.get('baseUrl') + '/api/bot/events/' + eid + '/ack', method: 'POST', header: { 'X-Bot-Token': pm.variables.get('botToken') } }, (err, res) => pm.test('ack ' + eid, () => pm.expect(res.code).to.eql(204))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bot: yo'q hodisani ack -> 404",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Bot-Token",
+                "value": "{{botToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bot/events/999999999/ack",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bot",
+                "events",
+                "999999999",
+                "ack"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('code NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bot: ack'dan keyin navbat bo'sh",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Bot-Token",
+                "value": "{{botToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bot/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bot",
+                "events"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const ev = pm.response.json();",
+                  "pm.test('ack qilinganlar qaytmaydi', () => pm.expect(ev.map(e => e.id)).to.not.include(Number(pm.collectionVariables.get('eventId'))));",
+                  "pm.test('navbat bo\\'sh', () => pm.expect(ev).to.have.length(0));"
                 ]
               }
             }

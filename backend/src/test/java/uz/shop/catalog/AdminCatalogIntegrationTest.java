@@ -54,16 +54,19 @@ class AdminCatalogIntegrationTest extends IntegrationTest {
                 product(categoryId, "iPhone 15", 12_500_000L, 5))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.active").value(true))
-                .andExpect(jsonPath("$.available").value(true)))
+                .andExpect(jsonPath("$.available").value(true))
+                .andExpect(jsonPath("$.version").value(0)))
                 .get("id").asLong();
 
-        adminSend(put("/api/admin/products/" + productId), admin, product(categoryId, "iPhone 15 Pro", 14_000_000L, 0))
+        adminSend(put("/api/admin/products/" + productId), admin,
+                withVersion(product(categoryId, "iPhone 15 Pro", 14_000_000L, 0), 0))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("iPhone 15 Pro"))
                 .andExpect(jsonPath("$.price").value(14_000_000))
-                .andExpect(jsonPath("$.available").value(false));
+                .andExpect(jsonPath("$.available").value(false))
+                .andExpect(jsonPath("$.version").value(1));
 
-        adminSend(put("/api/admin/products/999999"), admin, product(categoryId, "Yo'q", 1L, 1))
+        adminSend(put("/api/admin/products/999999"), admin, withVersion(product(categoryId, "Yo'q", 1L, 1), 0))
                 .andExpect(status().isNotFound());
 
         mvc.perform(delete("/api/admin/products/" + productId).header(HttpHeaders.AUTHORIZATION, bearer(admin)))
@@ -96,6 +99,29 @@ class AdminCatalogIntegrationTest extends IntegrationTest {
         adminSend(post("/api/admin/products"), admin, product(999_999L, "iPhone", 100L, 1))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.details[0].field").value("categoryId"));
+    }
+
+    /** Admin eski versiya bilan yuborsa (shu orada mahsulot o'zgargan) — qoldiq ustidan yozilmaydi. */
+    @Test
+    void staleVersionIsRejectedWithProductModified() throws Exception {
+        String admin = adminToken();
+        long categoryId = createCategory(admin, "Telefonlar");
+        long productId = read(adminSend(post("/api/admin/products"), admin, product(categoryId, "iPhone", 100L, 5)))
+                .get("id").asLong();
+
+        // Admin A va admin B ikkalasi version=0 ni ko'rgan; A birinchi saqlaydi.
+        adminSend(put("/api/admin/products/" + productId), admin, withVersion(product(categoryId, "iPhone", 100L, 7), 0))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(1));
+        adminSend(put("/api/admin/products/" + productId), admin, withVersion(product(categoryId, "iPhone", 100L, 2), 0))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PRODUCT_MODIFIED"));
+        mvc.perform(get("/api/products/" + productId)).andExpect(jsonPath("$.stock").value(7));
+
+        // version berilmasa — 400.
+        adminSend(put("/api/admin/products/" + productId), admin, product(categoryId, "iPhone", 100L, 2))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details[0].field").value("version"));
     }
 
     @Test
@@ -181,6 +207,11 @@ class AdminCatalogIntegrationTest extends IntegrationTest {
                                     String token, Object body) throws Exception {
         return mvc.perform(req.header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .contentType(MediaType.APPLICATION_JSON).content(toJson(body)));
+    }
+
+    private static Map<String, Object> withVersion(Map<String, Object> body, long version) {
+        body.put("version", version);
+        return body;
     }
 
     private static Map<String, Object> product(long categoryId, String name, long price, int stock) {

@@ -48,6 +48,11 @@ app:
   admin:
     phone: ${ADMIN_PHONE:}
     password: ${ADMIN_PASSWORD:}
+  bot:
+    # Bot X-Bot-Token sarlavhasida yuboradi. Berilmasa /api/bot/** har doim 401 (log'da ogohlantirish).
+    service-token: ${BOT_SERVICE_TOKEN:}
+    # deepLink uchun (https://t.me/<username>?start=KOD). Berilmasa deepLink = null.
+    username: ${TELEGRAM_BOT_USERNAME:}
   security:
     # Akkaunt bo'yicha: 5 ta ketma-ket noto'g'ri parol -> 15 daqiqa blok (423)
     max-failed-logins: 5

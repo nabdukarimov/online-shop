@@ -3,6 +3,8 @@ package uz.shop.common.error;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -31,8 +33,21 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ErrorResponse> handleApi(ApiException ex) {
-        return ResponseEntity.status(ex.getStatus())
-                .body(new ErrorResponse(ex.getCode(), ex.getMessage(), ex.getDetails()));
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(ex.getStatus());
+        if (ex.getRetryAfterSeconds() != null) {
+            response.header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()));
+        }
+        return response.body(new ErrorResponse(ex.getCode(), ex.getMessage(), ex.getDetails()));
+    }
+
+    /**
+     * Versiyali yagona entity — Product: admin tahriri bilan bir vaqtda buyurtma qoldiqni o'zgartirgan.
+     * Admin mahsulotni qayta yuklab, qaytadan yuboradi.
+     */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleOptimisticLock(OptimisticLockingFailureException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResponse("PRODUCT_MODIFIED",
+                "Mahsulot shu orada o'zgargan (masalan, buyurtma qoldiqni kamaytirdi). Yangilab, qayta yuboring"));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

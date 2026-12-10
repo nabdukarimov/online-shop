@@ -21,7 +21,7 @@ description: "Loyiha 4: Onlayn do‘kon — bot, mobil ilova va backend, Uzum va
 - [x] **2. Backend: katalog va auth**
   - Ish: Kategoriya, mahsulot (rasm, narx, qoldiq, qidiruv), ro'yxatdan o'tish/login, admin CRUD.
   - Tayyor: Katalog va admin CRUD Postman'da ishlaydi.
-- [ ] **3. Backend: savat va buyurtma**
+- [x] **3. Backend: savat va buyurtma**
   - Ish: Savat, buyurtma berish, holatlar, qoldiqni kamaytirish, buyurtmalar tarixi.
   - Tayyor: Qoldiqdan ortiq buyurtma rad etiladi; holat o'tishlari sinalgan.
 - [ ] **4. Docker Compose**
@@ -63,3 +63,7 @@ Bosqichlar davomida qabul qilingan muhim tanlovlar shu yerga sana bilan yoziladi
 - 2026-12-10 — **2-bosqich: qidiruv — native `name ILIKE`** (`gin_trgm_ops` indeksi ishlaydi), `% _ \` ekranlanadi. Rasm turi fayl ichidan (magic bytes), nomni server beradi.
 - 2026-12-10 — **Telefon ro'yxatdan o'tganini bilish mumkin** (`409 PHONE_TAKEN`, bloklangan raqamga `423`) — o'quv loyihasi uchun ongli qabul qilindi; parolni taxmin qilish blok va IP limiti bilan cheklangan.
 - 2026-12-10 — **Keyingi bosqichlarga eslatma:** 3-bosqich — admin mahsulotni tahrirlashda qoldiq buyurtma kamaytirgan qiymatni ustidan yozmasin (`@Version` yoki atomik yangilash). 8-bosqich — Caddy orqasida haqiqiy mijoz IP'si (`server.forward-headers-strategy`), aks holda login limiti hamma uchun umumiy bo'lib qoladi.
+- 2026-12-10 — **3-bosqich: admin tahririda optimistik qulf** — `products.version` (V2); admin `PUT` da `version` yuboradi, eskirgan bo'lsa `409 PRODUCT_MODIFIED`. Buyurtma va bekor qilish ham `version` ni oshiradi — admin buyurtma kamaytirgan qoldiqni ustidan yoza olmaydi.
+- 2026-12-10 — **3-bosqich: buyurtmada savat qatorlari `FOR UPDATE`** bilan qulflanadi (bitta savatdan ikki parallel buyurtma chiqmaydi), mahsulotlar id tartibida (deadlock yo'q).
+- 2026-12-10 — **3-bosqich: bot uchun alohida security zanjiri** — `/api/bot/**` faqat `X-Bot-Token` (SHA-256 + `MessageDigest.isEqual`), JWT u yerda ishlamaydi, bot tokeni boshqa yo'llarda hech narsa bermaydi. Token berilmasa bot endpointlari doim 401.
+- 2026-12-10 — **3-bosqich: Telegram bog'lash kodiga limit — in-memory, chat bo'yicha** (`TelegramLinkAttemptLimiter`): 5 urinish → 15 daqiqa `429 TOO_MANY_REQUESTS` + `Retry-After`, blokda to'g'ri kod ham rad etiladi, muvaffaqiyatda nollanadi. Urinish kod tekshirilishidan oldin atomik (`compute`) hisoblanadi — parallel so'rovlar limitni aylanib o'tmaydi. Bazada emas: bitta backend nusxasi yetarli, qayta ishga tushganda hisob yo'qolishi xavfsiz (kod 10 daqiqada eskiradi). `BOT_SERVICE_TOKEN` < 32 belgi → backend ishga tushmaydi.

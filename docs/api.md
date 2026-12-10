@@ -39,8 +39,9 @@ Mobil ilova, admin bo'limi va bot uchun yagona manba. Backend shu shartnomaga mo
 | 409 | `INVALID_STATUS_TRANSITION` | ruxsat etilmagan holat o'tishi |
 | 409 | `CATEGORY_NOT_EMPTY` | mahsuloti bor kategoriyani o'chirish |
 | 409 | `CATEGORY_NAME_TAKEN` | kategoriya nomi band (yaratish va tahrirlash) |
+| 409 | `PRODUCT_MODIFIED` | admin mahsulotni eski `version` bilan tahrirlamoqchi (oraliqda buyurtma yoki boshqa tahrir uni o'zgartirgan) — yangilab, qayta yuborish kerak |
 | 423 | `ACCOUNT_LOCKED` | ko'p noto'g'ri parol; `details: {retryAfterSeconds}` |
-| 429 | `TOO_MANY_REQUESTS` | IP bo'yicha limit; `Retry-After` sarlavhasi bilan |
+| 429 | `TOO_MANY_REQUESTS` | Login: IP bo'yicha limit · Bot Telegram bog'lash: chat bo'yicha 5 noto'g'ri kod → 15 daqiqa; `Retry-After` sarlavhasi bilan |
 | 405 | `METHOD_NOT_ALLOWED` | yo'l bor, metod noto'g'ri |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | tana JSON (yoki rasm uchun multipart) emas |
 | 500 | `INTERNAL_ERROR` | kutilmagan xato; tafsilot javobga chiqmaydi, faqat log'ga |
@@ -100,7 +101,7 @@ Telegram'ni akkauntga bog'lash uchun bir martalik kod (10 daqiqa amal qiladi).
 ```json
 { "code": "K7P2QX", "deepLink": "https://t.me/<bot_username>?start=K7P2QX", "expiresAt": "2026-12-10T09:40:00Z" }
 ```
-Ilova `deepLink` ni ochadi → Telegram'da «Start» → bot kodni backend'ga yuboradi (6-bo'lim). Kod bir martalik: ishlatilgach o'chiriladi. Yangi kod so'ralsa, eskisi bekor bo'ladi.
+Ilova `deepLink` ni ochadi → Telegram'da «Start» → bot kodni backend'ga yuboradi (6-bo'lim). Javob `200`. Kod bir martalik: ishlatilgach o'chiriladi. Yangi kod so'ralsa, eskisi (va muddati o'tganlar) bekor bo'ladi. Kod katta-kichik harfga qaramaydi. `TELEGRAM_BOT_USERNAME` berilmagan bo'lsa `deepLink: null`.
 
 ---
 
@@ -149,6 +150,8 @@ Savat serverda saqlanadi (`cart_items`), qurilma almashsa ham yo'qolmaydi.
 }
 ```
 
+Savat qatoridagi `available` — shu qator **hozir buyurtmadan o'tadimi**: mahsulot `active` va `stock >= quantity` (katalogdagi `available` esa `stock > 0`). O'chirilgan mahsulot savatda qoladi, `available: false` bilan. `totalAmount` — hamma qatorlar yig'indisi.
+
 ### `PUT /api/cart/items/{productId}`
 Mahsulotni qo'shish yoki miqdorni **o'rnatish** (+/− tugmalari yangi miqdorni yuboradi).
 ```json
@@ -189,7 +192,7 @@ Bitta tranzaksiyada: qoldiq atomik kamayadi → buyurtma saqlanadi → savat toz
 ```
 
 ### `GET /api/orders/my?page=0&size=20`
-O'z buyurtmalari, `createdAt` bo'yicha yangisi birinchi (US-4.5). `items` — `Order` (mahsulotlar ro'yxatisiz, `itemCount` bilan).
+O'z buyurtmalari, `createdAt` bo'yicha yangisi birinchi (US-4.5). `items` — `Order` (mahsulotlar ro'yxatisiz, `itemCount` bilan — miqdorlar yig'indisi).
 
 ### `GET /api/orders/my/{id}`
 `200` → `Order` · `404` — yo'q **yoki boshqa xaridorniki** (IDOR'dan himoya: borligini ham oshkor qilmaydi).
@@ -222,20 +225,22 @@ Katalog kategoriyalar bo'yicha ko'rsatiladi (US-4.1), shuning uchun admin ularni
 
 ```json
 // ProductRequest
-{ "categoryId": 1, "name": "iPhone 15", "price": 12500000, "stock": 5, "active": true }
+{ "categoryId": 1, "name": "iPhone 15", "price": 12500000, "stock": 5, "active": true, "version": 3 }
 ```
 `price < 0` yoki `stock < 0` → `400 VALIDATION_ERROR` (US-4.9). Mavjud bo'lmagan `categoryId` → `400 VALIDATION_ERROR` (`field: categoryId`).
 
-Admin endpointlari mahsulotni katalogdagi obyekt ko'rinishida qaytaradi, qo'shimcha `active` maydoni bilan (`includeInactive=true` da o'chirilganlarni ajratish va qayta yoqish uchun).
+Admin endpointlari mahsulotni katalogdagi obyekt ko'rinishida qaytaradi, qo'shimcha `active` (`includeInactive=true` da o'chirilganlarni ajratish va qayta yoqish uchun) va `version` maydonlari bilan.
+
+**`version`** — optimistik qulf. `POST` da kerak emas; `PUT` da majburiy (yo'q → `400 VALIDATION_ERROR`, `field: version`), admin oxirgi o'qigan qiymatni yuboradi. Buyurtma va bekor qilish ham `version` ni oshiradi, shuning uchun admin eskirgan qoldiq bilan buyurtma kamaytirgan qiymatni ustidan yoza olmaydi → `409 PRODUCT_MODIFIED`.
 
 ### Buyurtmalar (CRM)
 | Metod | Yo'l | Izoh |
 |---|---|---|
 | `GET` | `/api/admin/orders?status=NEW&page=` | Hamma buyurtmalar, yangisi birinchi; `status` bo'yicha filtr |
-| `GET` | `/api/admin/orders/{id}` | `Order` + `customer: {id, fullName, phone}` |
+| `GET` | `/api/admin/orders/{id}` | `Order` + `customer: {id, fullName, phone}` (xaridorning o'z javobida `customer` yo'q) |
 | `PATCH` | `/api/admin/orders/{id}/status` | `{ "status": "CONFIRMED" }` |
 
-`PATCH` javoblari: `200` → `Order` · `409 INVALID_STATUS_TRANSITION` (`details: {from, to, allowed: [...]}`).
+`PATCH` javoblari: `200` → `Order` + `customer` · `409 INVALID_STATUS_TRANSITION` (`details: {from, to, allowed: [...]}`).
 O'tish atomik (`UPDATE ... WHERE status = :from`), shuning uchun parallel so'rovlardan faqat bittasi o'tadi. `CANCELLED` ga o'tganda qoldiq shu tranzaksiyada qaytariladi. `ORDER_STATUS_CHANGED` hodisasi faqat xaridor Telegram'ni bog'lagan bo'lsa yoziladi.
 
 ---
@@ -245,6 +250,7 @@ O'tish atomik (`UPDATE ... WHERE status = :from`), shuning uchun parallel so'rov
 Bot bazaga ulanmaydi — faqat shu endpointlar.
 
 ### `GET /api/bot/events?limit=50`
+`limit` 1–100 (standart 50), chegaradan tashqari → `400`.
 Yetkazilmagan hodisalar, `id` bo'yicha o'sish tartibida. Bot har ~2 soniyada so'raydi.
 
 ```json
@@ -270,14 +276,15 @@ Yetkazilmagan hodisalar, `id` bo'yicha o'sish tartibida. Bot har ~2 soniyada so'
 | `ORDER_STATUS_CHANGED` | `telegramChatId` | raqam va yangi holat (US-4.6) |
 
 ### `POST /api/bot/events/{id}/ack`
-Hodisa yuborildi → `delivered_at` qo'yiladi. `204` · `404`.
+Hodisa yuborildi → `delivered_at` qo'yiladi. `204` · `404`. Takroriy ack ham `204` (birinchi `delivered_at` saqlanadi).
 Telegram'ga yuborish xato bo'lsa, bot ack qilmaydi va keyingi so'rovda qayta urinadi. Yetkazish «kamida bir marta»: bot yuborib, ack'dan oldin o'chib qolsa, xabar takrorlanadi.
 
 ### `POST /api/bot/telegram-link`
 ```json
 { "code": "K7P2QX", "chatId": 123456789 }
 ```
-`200` → `{ "fullName": "Ali Valiyev" }` (bot «Akkaunt bog'landi» deydi) · `404` kod yo'q yoki muddati o'tgan.
+`200` → `{ "fullName": "Ali Valiyev" }` (bot «Akkaunt bog'landi» deydi) · `404` kod yo'q yoki muddati o'tgan · `429 TOO_MANY_REQUESTS` (+ `Retry-After`) — shu chatdan 5 ta noto'g'ri kod, chat 15 daqiqa bloklanadi; blok paytida to'g'ri kod ham qabul qilinmaydi, muvaffaqiyatli bog'lashdan keyin hisob nollanadi.
+Bitta chat ↔ bitta akkaunt: chat boshqa akkauntga bog'lansa, eski bog'lanish olib tashlanadi va avvalgi akkaunt xabar olmay qoladi (US-4.6 — xabar faqat bog'langan akkauntga keladi).
 
 Ruxsatsiz yoki noto'g'ri `X-Bot-Token` → `401`.
 
@@ -296,7 +303,7 @@ Ruxsatsiz yoki noto'g'ri `X-Bot-Token` → `401`.
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | backend (`DB_URL` standart: `jdbc:postgresql://localhost:5432/shop`) |
 | `JWT_SECRET` | backend (kamida 32 bayt; bo'lmasa backend ishga tushmaydi) |
 | `UPLOAD_DIR` | backend — mahsulot rasmlari papkasi (standart `./uploads`) |
-| `BOT_SERVICE_TOKEN` | backend, bot |
+| `BOT_SERVICE_TOKEN` | backend, bot (kamida 32 belgi; qisqa bo'lsa backend ishga tushmaydi) |
 | `ADMIN_PHONE`, `ADMIN_PASSWORD` | backend (birinchi ishga tushganda admin yaratish) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `ADMIN_CHAT_ID` | bot (`TELEGRAM_BOT_USERNAME` — backend ham, `deepLink` uchun) |
 | `BACKEND_URL` | bot |

@@ -1,6 +1,7 @@
 package uz.shop.catalog.service;
 
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -53,12 +54,30 @@ public class ProductService {
         return AdminProductResponse.from(products.save(product));
     }
 
+    /**
+     * Admin tahriri. Admin mahsulotni ko'rgandan keyin buyurtma qoldiqni kamaytirgan bo'lsa, version o'zgargan
+     * bo'ladi — eski qoldiq ustidan yozilmasin deb 409 PRODUCT_MODIFIED (admin yangilab qayta yuboradi).
+     * Tekshiruv va UPDATE orasidagi poyga ham yopiq: Hibernate UPDATE ... WHERE version = ? qiladi,
+     * 0 qator bo'lsa OptimisticLockingFailureException -> GlobalExceptionHandler -> 409 PRODUCT_MODIFIED.
+     */
     @Transactional
     public AdminProductResponse update(Long id, ProductRequest request) {
+        if (request.version() == null) {
+            throw ApiException.validation("version", "Versiya majburiy (mahsulotni qayta yuklab oling)");
+        }
         Product product = findProduct(id);
+        if (product.getVersion() != request.version()) {
+            throw productModified();
+        }
         product.update(findCategory(request.categoryId()), request.name().trim(),
                 request.price(), request.stock(), activeOrDefault(request));
+        products.flush();
         return AdminProductResponse.from(product);
+    }
+
+    public static ApiException productModified() {
+        return new ApiException(HttpStatus.CONFLICT, "PRODUCT_MODIFIED",
+                "Mahsulot shu orada o'zgargan (masalan, buyurtma qoldiqni kamaytirdi). Yangilab, qayta yuboring");
     }
 
     /** Mahsulot bazadan o'chirilmaydi — eski buyurtmalar unga bog'langan; katalogdan yashiriladi. */

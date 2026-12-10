@@ -10,6 +10,9 @@ app:
   jwt:
     secret: test-only-jwt-key-not-used-in-production-0123456789
   upload-dir: target/test-uploads
+  bot:
+    service-token: test-only-bot-service-token-0123456789
+    username: onlineshop_test_bot
   admin:
     phone:
     password:

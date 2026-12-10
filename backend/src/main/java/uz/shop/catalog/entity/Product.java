@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -53,6 +54,14 @@ public class Product {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    /**
+     * Optimistik qulf: Hibernate UPDATE'ga "WHERE version = ?" qo'shadi. Buyurtma/bekor qilish (native UPDATE)
+     * ham version'ni oshiradi — admin eski qoldiqni ustidan yozib yubora olmaydi (409 PRODUCT_MODIFIED).
+     */
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     protected Product() {
     }
@@ -115,6 +124,10 @@ public class Product {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public long getVersion() {
+        return version;
     }
 
     public Instant getUpdatedAt() {

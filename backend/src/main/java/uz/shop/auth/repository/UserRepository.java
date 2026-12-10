@@ -43,4 +43,17 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Modifying(clearAutomatically = true)
     @Query(value = "UPDATE users SET failed_login_count = 0, locked_until = NULL WHERE id = :id", nativeQuery = true)
     int resetFailedLogins(@Param("id") Long id);
+
+    /**
+     * Bitta Telegram chat — bitta akkaunt (UNIQUE telegram_chat_id). Chat boshqa akkauntga bog'langan bo'lsa,
+     * eski bog'lanish olib tashlanadi: oxirgi bog'langan akkaunt xabar oladi.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "UPDATE users SET telegram_chat_id = NULL WHERE telegram_chat_id = :chatId AND id <> :userId",
+            nativeQuery = true)
+    int unlinkChatFromOthers(@Param("chatId") Long chatId, @Param("userId") Long userId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "UPDATE users SET telegram_chat_id = :chatId WHERE id = :userId", nativeQuery = true)
+    int linkChat(@Param("userId") Long userId, @Param("chatId") Long chatId);
 }

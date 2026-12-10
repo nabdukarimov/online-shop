@@ -98,6 +98,7 @@ stateDiagram-v2
 | `DELIVERED` | Yetkazildi | — (bekor qilib bo'lmaydi, US-4.8) |
 | `CANCELLED` | Bekor qilindi | — |
 
+- **Qoldiq qachon kamayadi:** US-4.10 «tasdiqlanganda» deydi, lekin qoldiq buyurtma *berilganda* kamayadi (bekor qilinganda qaytadi) — tasdiqlashni kutish paytida bitta mahsulot ikki kishiga sotilib ketmasligi uchun (SKILL.md, qarorlar jurnali, 2026-12-10).
 - Holatni faqat **admin** o'zgartiradi. Ruxsat etilmagan o'tish → `409 INVALID_STATUS_TRANSITION`.
 - Qadam o'tkazib yuborilmaydi (`NEW → DELIVERED` mumkin emas).
 - **O'tish atomik:** `UPDATE orders SET status = :to WHERE id = :id AND status = :from`. 0 qator yangilansa, demak boshqa so'rov holatni allaqachon o'zgartirgan → `409`. Shu sababli ikkita parallel «Bekor qilish» qoldiqni ikki marta qaytara olmaydi. Holat o'zgarishi va qoldiq qaytarilishi bitta tranzaksiyada bajariladi.

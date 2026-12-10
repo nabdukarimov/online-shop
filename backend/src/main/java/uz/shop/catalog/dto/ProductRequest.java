@@ -5,7 +5,10 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
-/** US-4.9: narx va qoldiq manfiy bo'lmaydi (bazada ham CHECK bor). active berilmasa — true. */
+/**
+ * US-4.9: narx va qoldiq manfiy bo'lmaydi (bazada ham CHECK bor). active berilmasa — true.
+ * version — faqat PUT uchun majburiy (ProductService.update tekshiradi), POST da e'tiborga olinmaydi.
+ */
 public record ProductRequest(
         @NotNull(message = "Kategoriya majburiy")
         Long categoryId,
@@ -22,6 +25,8 @@ public record ProductRequest(
         @PositiveOrZero(message = "Qoldiq manfiy bo'lishi mumkin emas")
         Integer stock,
 
-        Boolean active
+        Boolean active,
+
+        Long version
 ) {
 }

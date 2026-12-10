@@ -11,7 +11,7 @@ public record ProductResponse(Long id, Long categoryId, String name, long price,
                 imageUrl(p), p.getStock(), p.isAvailable());
     }
 
-    static String imageUrl(Product p) {
+    public static String imageUrl(Product p) {
         return p.getImagePath() == null ? null : "/images/" + p.getImagePath();
     }
 }

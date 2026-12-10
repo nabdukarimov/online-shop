@@ -3,6 +3,7 @@ package uz.shop.catalog.repository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import uz.shop.catalog.entity.Product;
@@ -35,4 +36,25 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     /** Kategoriyada birorta mahsulot (o'chirilgani ham) bormi — FK ON DELETE RESTRICT bilan mos. */
     boolean existsByCategoryId(Long categoryId);
+
+    /**
+     * Qoldiqni atomik kamaytirish (buyurtma). Shart WHERE ichida: tekshirish va yozish bitta SQL —
+     * PostgreSQL qatorni qulflaydi, parallel ikkinchi so'rov birinchisi tugashini kutadi va yangilangan
+     * qoldiqni qayta tekshiradi. Qoldiq yetmasa yoki mahsulot o'chirilgan bo'lsa — 0 qator.
+     * version ham oshadi: admin eski qoldiqni ustidan yozib yubormasin.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE products SET stock = stock - :quantity, version = version + 1, updated_at = now()
+            WHERE id = :id AND stock >= :quantity AND active
+            """, nativeQuery = true)
+    int decreaseStock(@Param("id") Long id, @Param("quantity") int quantity);
+
+    /** Bekor qilinganda qoldiqni qaytarish (o'chirilgan mahsulotga ham — ombordagi narsa baribir qaytadi). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE products SET stock = stock + :quantity, version = version + 1, updated_at = now()
+            WHERE id = :id
+            """, nativeQuery = true)
+    int increaseStock(@Param("id") Long id, @Param("quantity") int quantity);
 }
