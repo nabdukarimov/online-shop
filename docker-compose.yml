@@ -50,11 +50,12 @@ services:
         condition: service_healthy
     # Bazaga oid o'zgaruvchi YO'Q va bot "data" tarmog'ida emas —
     # db konteynerini hatto ko'ra olmaydi. Faqat backend API orqali ishlaydi.
+    # Telegram'ga bot o'zi chiqadi (long polling) — port ochilmaydi.
     environment:
       BACKEND_URL: http://backend:8080
       BOT_SERVICE_TOKEN: ${BOT_SERVICE_TOKEN}
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
-      ADMIN_CHAT_ID: ${ADMIN_CHAT_ID:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?.env da TELEGRAM_BOT_TOKEN yo'q}
+      ADMIN_CHAT_ID: ${ADMIN_CHAT_ID:?.env da ADMIN_CHAT_ID yo'q}
     networks: [api]
 
 volumes:

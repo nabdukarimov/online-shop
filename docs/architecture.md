@@ -139,3 +139,6 @@ Backend `http://localhost:${BACKEND_PORT:-8080}` da ochiladi.
 | Image yig'ishda testlar o'tkazilmaydi | Backend testlari haqiqiy PostgreSQL talab qiladi; ular alohida ishga tushiriladi (`backend/README.md`) |
 
 Kalitlarni yaratish: `openssl rand -hex 32` (`JWT_SECRET` va `BOT_SERVICE_TOKEN` uchun — har biriga alohida).
+Telegram sozlamalari (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `ADMIN_CHAT_ID`) — [`bot/README.md`](../bot/README.md).
+
+> **Diqqat:** PostgreSQL parolni faqat `db-data` volume birinchi marta yaratilganda o'rnatadi. Keyin `.env` da `POSTGRES_PASSWORD` o'zgartirilsa, backend `password authentication failed` bilan to'xtaydi. Ma'lumot kerak bo'lmasa: `docker compose down -v` (bazani o'chiradi!), aks holda eski parolni qaytaring.
