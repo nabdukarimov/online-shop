@@ -18,7 +18,7 @@ description: "Loyiha 4: Onlayn do‘kon — bot, mobil ilova va backend, Uzum va
 - [x] **1. Arxitektura va dizayn**
   - Ish: Monorepo skeleti, arxitektura rasmi, ERD, API shartnomasi.
   - Tayyor: Rasm va shartnoma tasdiqlangan.
-- [ ] **2. Backend: katalog va auth**
+- [x] **2. Backend: katalog va auth**
   - Ish: Kategoriya, mahsulot (rasm, narx, qoldiq, qidiruv), ro'yxatdan o'tish/login, admin CRUD.
   - Tayyor: Katalog va admin CRUD Postman'da ishlaydi.
 - [ ] **3. Backend: savat va buyurtma**
@@ -58,3 +58,8 @@ Bosqichlar davomida qabul qilingan muhim tanlovlar shu yerga sana bilan yoziladi
 - 2026-12-10 — **Transport:** lokal — HTTP, deploy — Caddy orqali HTTPS. **APK** GitHub Release'ga yuklanadi.
 - 2026-12-10 — **Kategoriya CRUD** shartnomada bor: TZ faqat «mahsulot CRUD» deydi, lekin kategoriyalarsiz US-4.1 ishlamaydi. TZ'dan tashqari mayda qo'shimchalar (admin qidiruvi, savatni to'liq tozalash, mahsulot tavsifi) olib tashlandi.
 - 2026-12-10 — **Login bloki:** 5 noto'g'ri parol → 15 daqiqa (akkaunt bo'yicha) + IP bo'yicha daqiqasiga 10 so'rov.
+- 2026-12-10 — **2-bosqich: JWT — jjwt kutubxonasi, HS256, 24 soat.** Rol tokenda saqlanadi va har so'rovda bazadan qayta tekshirilmaydi: rolni o'zgartiruvchi endpoint yo'q, shuning uchun qabul qilindi (rol olib tashlansa, eski token muddati tugaguncha ishlaydi).
+- 2026-12-10 — **2-bosqich: IP limiti in-memory** (bitta backend nusxasi uchun yetarli). Akkaunt bloki bazada — atomik `UPDATE`, `login()` ataylab tranzaksiyasiz (401 xatosi hisoblagichni orqaga qaytarmasin).
+- 2026-12-10 — **2-bosqich: qidiruv — native `name ILIKE`** (`gin_trgm_ops` indeksi ishlaydi), `% _ \` ekranlanadi. Rasm turi fayl ichidan (magic bytes), nomni server beradi.
+- 2026-12-10 — **Telefon ro'yxatdan o'tganini bilish mumkin** (`409 PHONE_TAKEN`, bloklangan raqamga `423`) — o'quv loyihasi uchun ongli qabul qilindi; parolni taxmin qilish blok va IP limiti bilan cheklangan.
+- 2026-12-10 — **Keyingi bosqichlarga eslatma:** 3-bosqich — admin mahsulotni tahrirlashda qoldiq buyurtma kamaytirgan qiymatni ustidan yozmasin (`@Version` yoki atomik yangilash). 8-bosqich — Caddy orqasida haqiqiy mijoz IP'si (`server.forward-headers-strategy`), aks holda login limiti hamma uchun umumiy bo'lib qoladi.

@@ -38,12 +38,16 @@ Mobil ilova, admin bo'limi va bot uchun yagona manba. Backend shu shartnomaga mo
 | 409 | `PRODUCT_UNAVAILABLE` | savatdagi mahsulot o'chirilgan (`active = false`); `details: [{productId}]` |
 | 409 | `INVALID_STATUS_TRANSITION` | ruxsat etilmagan holat o'tishi |
 | 409 | `CATEGORY_NOT_EMPTY` | mahsuloti bor kategoriyani o'chirish |
+| 409 | `CATEGORY_NAME_TAKEN` | kategoriya nomi band (yaratish va tahrirlash) |
 | 423 | `ACCOUNT_LOCKED` | ko'p noto'g'ri parol; `details: {retryAfterSeconds}` |
-| 429 | `TOO_MANY_REQUESTS` | IP bo'yicha limit |
+| 429 | `TOO_MANY_REQUESTS` | IP bo'yicha limit; `Retry-After` sarlavhasi bilan |
+| 405 | `METHOD_NOT_ALLOWED` | yo'l bor, metod noto'g'ri |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | tana JSON (yoki rasm uchun multipart) emas |
+| 500 | `INTERNAL_ERROR` | kutilmagan xato; tafsilot javobga chiqmaydi, faqat log'ga |
 
 ### Sahifalash
 
-So'rov: `?page=0&size=20` (`size` ≤ 50). Javob:
+So'rov: `?page=0&size=20` (`page` ≥ 0, `size` 1–50; chegaradan tashqari → `400 VALIDATION_ERROR`). Javob:
 
 ```json
 { "items": [ ... ], "page": 0, "size": 20, "totalItems": 134, "totalPages": 7 }
@@ -106,6 +110,7 @@ Ilova `deepLink` ni ochadi → Telegram'da «Start» → bot kodni backend'ga yu
 ```json
 [ { "id": 1, "name": "Telefonlar", "productCount": 12 } ]
 ```
+`productCount` — faqat katalogda ko'rinadigan (`active`) mahsulotlar soni.
 
 ### `GET /api/products?categoryId=1&q=iphone&page=0&size=20`
 - `q` — nom bo'yicha qidiruv (katta-kichik harf farqsiz, qism so'z ham). Ilova yozish davomida ~300 ms debounce bilan chaqiradi (US-4.2).
@@ -119,7 +124,7 @@ Ilova `deepLink` ni ochadi → Telegram'da «Start» → bot kodni backend'ga yu
   "imageUrl": "/images/7-a1b2c3.jpg", "stock": 0, "available": false
 }
 ```
-`available: false` → ilovada «Mavjud emas» (US-4.1).
+`available: false` → ilovada «Mavjud emas» (US-4.1). `imageUrl` rasm yuklanmaguncha `null` — ilova o'rniga placeholder rasm ko'rsatadi.
 
 ### `GET /api/products/{id}`
 `200` → yuqoridagi obyekt · `404`
@@ -202,9 +207,9 @@ Katalog kategoriyalar bo'yicha ko'rsatiladi (US-4.1), shuning uchun admin ularni
 
 | Metod | Yo'l | Body | Javob |
 |---|---|---|---|
-| `POST` | `/api/admin/categories` | `{ "name": "Telefonlar" }` | `201` · `409` nom band |
-| `PUT` | `/api/admin/categories/{id}` | `{ "name": "..." }` | `200` · `404` |
-| `DELETE` | `/api/admin/categories/{id}` | — | `204` · `409 CATEGORY_NOT_EMPTY` (kategoriyada birorta mahsulot bo'lsa, o'chirilgani ham hisoblanadi; nomini o'zgartirish mumkin) |
+| `POST` | `/api/admin/categories` | `{ "name": "Telefonlar" }` | `201` · `409 CATEGORY_NAME_TAKEN` |
+| `PUT` | `/api/admin/categories/{id}` | `{ "name": "..." }` | `200` · `404` · `409 CATEGORY_NAME_TAKEN` |
+| `DELETE` | `/api/admin/categories/{id}` | — | `204` · `409 CATEGORY_NOT_EMPTY` (kategoriyada birorta mahsulot bo'lsa, o'chirilgani ham hisoblanadi — shuning uchun `productCount: 0` bo'lsa ham o'chmasligi mumkin; nomini o'zgartirish mumkin) |
 
 ### Mahsulotlar
 | Metod | Yo'l | Body | Javob |
@@ -212,14 +217,16 @@ Katalog kategoriyalar bo'yicha ko'rsatiladi (US-4.1), shuning uchun admin ularni
 | `GET` | `/api/admin/products?categoryId=&includeInactive=false&page=` | — | sahifa |
 | `POST` | `/api/admin/products` | `ProductRequest` | `201` |
 | `PUT` | `/api/admin/products/{id}` | `ProductRequest` | `200` · `404` |
-| `DELETE` | `/api/admin/products/{id}` | — | `204` (`active = false`) |
-| `POST` | `/api/admin/products/{id}/image` | `multipart/form-data`, maydon `file` (jpg/png/webp, ≤ 5 MB) | `200` → `{ "imageUrl": "..." }` |
+| `DELETE` | `/api/admin/products/{id}` | — | `204` (`active = false`) · `404` |
+| `POST` | `/api/admin/products/{id}/image` | `multipart/form-data`, maydon `file` (jpg/png/webp, ≤ 5 MB; tur fayl ichidan aniqlanadi) | `200` → `{ "imageUrl": "..." }` · `400 VALIDATION_ERROR` (`field: file`) · `404` |
 
 ```json
 // ProductRequest
 { "categoryId": 1, "name": "iPhone 15", "price": 12500000, "stock": 5, "active": true }
 ```
-`price < 0` yoki `stock < 0` → `400 VALIDATION_ERROR` (US-4.9).
+`price < 0` yoki `stock < 0` → `400 VALIDATION_ERROR` (US-4.9). Mavjud bo'lmagan `categoryId` → `400 VALIDATION_ERROR` (`field: categoryId`).
+
+Admin endpointlari mahsulotni katalogdagi obyekt ko'rinishida qaytaradi, qo'shimcha `active` maydoni bilan (`includeInactive=true` da o'chirilganlarni ajratish va qayta yoqish uchun).
 
 ### Buyurtmalar (CRM)
 | Metod | Yo'l | Izoh |
@@ -285,8 +292,10 @@ Ruxsatsiz yoki noto'g'ri `X-Bot-Token` → `401`.
 
 | O'zgaruvchi | Kim ishlatadi |
 |---|---|
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | db, backend |
-| `JWT_SECRET` | backend |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | db (compose'da backend'ga `DB_*` sifatida uzatiladi) |
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | backend (`DB_URL` standart: `jdbc:postgresql://localhost:5432/shop`) |
+| `JWT_SECRET` | backend (kamida 32 bayt; bo'lmasa backend ishga tushmaydi) |
+| `UPLOAD_DIR` | backend — mahsulot rasmlari papkasi (standart `./uploads`) |
 | `BOT_SERVICE_TOKEN` | backend, bot |
 | `ADMIN_PHONE`, `ADMIN_PASSWORD` | backend (birinchi ishga tushganda admin yaratish) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `ADMIN_CHAT_ID` | bot (`TELEGRAM_BOT_USERNAME` — backend ham, `deepLink` uchun) |

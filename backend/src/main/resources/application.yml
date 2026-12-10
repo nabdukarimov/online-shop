@@ -1,0 +1,56 @@
+# Maxfiy qiymatlar faqat env o'zgaruvchilardan keladi (4-bosqichda .env orqali).
+# DB_PASSWORD va JWT_SECRET uchun default YO'Q — berilmasa ilova ishga tushmaydi.
+spring:
+  application:
+    name: shop-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/shop}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  jackson:
+    time-zone: UTC
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    whitelabel:
+      enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+app:
+  jwt:
+    # Bo'sh qolsa JwtService ishga tushishda aniq xato bilan to'xtatadi.
+    secret: ${JWT_SECRET:}
+    ttl: PT24H
+  upload-dir: ${UPLOAD_DIR:./uploads}
+  admin:
+    phone: ${ADMIN_PHONE:}
+    password: ${ADMIN_PASSWORD:}
+  security:
+    # Akkaunt bo'yicha: 5 ta ketma-ket noto'g'ri parol -> 15 daqiqa blok (423)
+    max-failed-logins: 5
+    lock-duration: PT15M
+    # IP bo'yicha: daqiqasiga 10 ta login so'rovi (429)
+    login-requests-per-minute: 10

@@ -1,0 +1,15 @@
+# Test profili: lokal shop_test bazasi. Boshqa bazaga DB_URL/DB_USER/DB_PASSWORD env bilan almashtiriladi.
+# Bu yerdagi qiymatlar faqat lokal test muhiti uchun, production'da ishlatilmaydi.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/shop_test}
+    username: ${DB_USER:shop}
+    password: ${DB_PASSWORD:shop}
+
+app:
+  jwt:
+    secret: test-only-jwt-key-not-used-in-production-0123456789
+  upload-dir: target/test-uploads
+  admin:
+    phone:
+    password:
