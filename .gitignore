@@ -1,1 +1,33 @@
+# OS
 .DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Maxfiy kalitlar — faqat namunasi repoda turadi
+.env
+.env.*
+!.env.example
+
+# Java (backend, bot)
+target/
+build/
+.gradle/
+*.log
+
+# Backend yuklagan mahsulot rasmlari
+uploads/
+
+# Flutter (mobile)
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+mobile/build/
+# APK GitHub Release'ga yuklanadi, repoga emas
+*.apk

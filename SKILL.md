@@ -15,7 +15,7 @@ description: "Loyiha 4: Onlayn do‘kon — bot, mobil ilova va backend, Uzum va
 
 ## Bosqichlar
 
-- [ ] **1. Arxitektura va dizayn**
+- [x] **1. Arxitektura va dizayn**
   - Ish: Monorepo skeleti, arxitektura rasmi, ERD, API shartnomasi.
   - Tayyor: Rasm va shartnoma tasdiqlangan.
 - [ ] **2. Backend: katalog va auth**
@@ -48,4 +48,13 @@ Topshirishdan oldin CLAUDE.md'dagi «Topshirish» va «Baholash» bo'limlari ban
 
 Bosqichlar davomida qabul qilingan muhim tanlovlar shu yerga sana bilan yoziladi.
 
-- (hali yo'q)
+- 2026-12-10 — **Backend va bot: Java 21 + Spring Boot 3.** Foydalanuvchi tanlovi; bitta til — umumiy bilim, Maven, Docker image.
+- 2026-12-10 — **Qoldiq buyurtma berilganda kamayadi** (atomik `UPDATE ... WHERE stock >= q`), bekor qilinganda qaytadi. TZ'dagi US-4.10 («tasdiqlanganda») bilan ziddiyat shu tarzda hal qilindi: tasdiqlashni kutish paytida bitta mahsulot ikki kishiga sotilib ketmasligi uchun.
+- 2026-12-10 — **Bot hodisalarni backend'dan so'rab oladi** (outbox jadvali `notification_events` + `GET /api/bot/events`, ~2 s). Bot API mijozi bo'lib qoladi, o'chib qolsa xabar yo'qolmaydi.
+- 2026-12-10 — **Admin bo'limi Flutter ilova ichida** (`ADMIN` roli bilan). Monorepo uch papkada qoladi, alohida web-panel yo'q.
+- 2026-12-10 — **Savat serverda** (`cart_items`), **pul `bigint` so'mda**, mahsulot o'chirilmaydi — `active = false`.
+- 2026-12-10 — **Holat o'tishi atomik** (`UPDATE ... WHERE status = :from`) — parallel bekor qilishda qoldiq ikki marta qaytmaydi.
+- 2026-12-10 — **Ilovada holat yangilanishi (US-4.5):** ochiq ekranda har 30 s so'rov + pull-to-refresh. Push-xabarnoma TZ'da yo'q, Telegram xabari bor (US-4.6).
+- 2026-12-10 — **Transport:** lokal — HTTP, deploy — Caddy orqali HTTPS. **APK** GitHub Release'ga yuklanadi.
+- 2026-12-10 — **Kategoriya CRUD** shartnomada bor: TZ faqat «mahsulot CRUD» deydi, lekin kategoriyalarsiz US-4.1 ishlamaydi. TZ'dan tashqari mayda qo'shimchalar (admin qidiruvi, savatni to'liq tozalash, mahsulot tavsifi) olib tashlandi.
+- 2026-12-10 — **Login bloki:** 5 noto'g'ri parol → 15 daqiqa (akkaunt bo'yicha) + IP bo'yicha daqiqasiga 10 so'rov.
