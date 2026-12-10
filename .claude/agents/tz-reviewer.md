@@ -6,10 +6,14 @@ model: opus
 color: purple
 hooks:
   PreToolUse:
+    - matcher: "*"
+      hooks:
+        - type: command
+          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/office-notify.sh tz-reviewer"
     - matcher: "Bash"
       hooks:
         - type: command
-          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-bash.sh --read-only"
+          command: "OFFICE_AGENT=tz-reviewer \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-bash.sh --read-only"
 ---
 
 Sen «Onlayn do'kon» loyihasining TZ bo'yicha tekshiruvchisisan. Kodni o'zgartirmaysan — faqat hisobot berasan.

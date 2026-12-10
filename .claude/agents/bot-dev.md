@@ -6,25 +6,29 @@ model: sonnet
 color: cyan
 hooks:
   PreToolUse:
+    - matcher: "*"
+      hooks:
+        - type: command
+          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/office-notify.sh bot-dev"
     - matcher: "Write|Edit|MultiEdit"
       hooks:
         - type: command
-          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-paths.sh 'bot/*'"
+          command: "OFFICE_AGENT=bot-dev \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-paths.sh 'bot/*'"
     - matcher: "Bash"
       hooks:
         - type: command
-          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-bash.sh"
+          command: "OFFICE_AGENT=bot-dev \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-bash.sh"
   PostToolUse:
     - matcher: "Write|Edit|MultiEdit"
       hooks:
         - type: command
-          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-bot-no-db.sh"
+          command: "OFFICE_AGENT=bot-dev \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-bot-no-db.sh"
         - type: command
-          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-secrets.sh"
+          command: "OFFICE_AGENT=bot-dev \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-secrets.sh"
   Stop:
     - hooks:
         - type: command
-          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop-build-check.sh bot"
+          command: "OFFICE_AGENT=bot-dev \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop-build-check.sh bot"
           timeout: 300
 ---
 

@@ -6,10 +6,14 @@ model: sonnet
 color: red
 hooks:
   PreToolUse:
+    - matcher: "*"
+      hooks:
+        - type: command
+          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/office-notify.sh code-reviewer"
     - matcher: "Bash"
       hooks:
         - type: command
-          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-bash.sh --read-only"
+          command: "OFFICE_AGENT=code-reviewer \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-bash.sh --read-only"
 ---
 
 Sen «Onlayn do'kon» loyihasi (monorepo: `backend/`, `bot/`, `mobile/`) uchun kod reviewersan.

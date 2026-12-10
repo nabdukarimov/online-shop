@@ -6,25 +6,29 @@ model: sonnet
 color: green
 hooks:
   PreToolUse:
+    - matcher: "*"
+      hooks:
+        - type: command
+          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/office-notify.sh mobile-dev"
     - matcher: "Write|Edit|MultiEdit"
       hooks:
         - type: command
-          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-paths.sh 'mobile/*'"
+          command: "OFFICE_AGENT=mobile-dev \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-paths.sh 'mobile/*'"
     - matcher: "Bash"
       hooks:
         - type: command
-          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-bash.sh"
+          command: "OFFICE_AGENT=mobile-dev \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-bash.sh"
   PostToolUse:
     - matcher: "Write|Edit|MultiEdit"
       hooks:
         - type: command
-          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-mobile-token.sh"
+          command: "OFFICE_AGENT=mobile-dev \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-mobile-token.sh"
         - type: command
-          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-secrets.sh"
+          command: "OFFICE_AGENT=mobile-dev \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-secrets.sh"
   Stop:
     - hooks:
         - type: command
-          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop-build-check.sh mobile"
+          command: "OFFICE_AGENT=mobile-dev \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop-build-check.sh mobile"
           timeout: 300
 ---
 

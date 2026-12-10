@@ -22,4 +22,13 @@ rel_path() {
   printf '%s' "${p#./}"
 }
 
-block() { echo "$1" >&2; exit 2; }
+# Bloklash: sababni Claude'ga qaytaradi va (server ishlasa) Agent Office'ga ham yuboradi.
+block() {
+  echo "$1" >&2
+  if command -v curl >/dev/null 2>&1; then
+    jq -cn --arg m "$1" --argjson h "${HOOK_INPUT:-{\}}" '{message: $m, hook: $h}' 2>/dev/null \
+      | curl -s -m 1 -o /dev/null -X POST -H 'Content-Type: application/json' --data-binary @- \
+        "http://127.0.0.1:${OFFICE_PORT:-4555}/event?agent=${OFFICE_AGENT:-auto}&kind=block" 2>/dev/null
+  fi
+  exit 2
+}

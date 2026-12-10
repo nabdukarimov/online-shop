@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Office — Onlayn do'kon</title>
+<style>
+  :root { --bg:#0b0f17; --panel:#111827; --line:#1f2937; --text:#e5e7eb; --dim:#94a3b8; --green:#22c55e; --red:#ef4444; --yellow:#eab308; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display:flex; align-items:center; gap:14px; padding:12px 20px; border-bottom:1px solid var(--line); background:#0d1320; position:sticky; top:0; z-index:2; }
+  header h1 { margin:0; font-size:20px; }
+  header .sub { color:var(--dim); }
+  header .live { margin-left:auto; color:var(--dim); display:flex; align-items:center; gap:6px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:#4b5563; display:inline-block; }
+  .dot.on { background:var(--green); box-shadow:0 0 8px var(--green); }
+  main { display:grid; grid-template-columns: minmax(0,1fr) 380px; gap:0; min-height:calc(100vh - 53px); }
+  .left { padding:18px; display:flex; flex-direction:column; gap:18px; }
+  .right { border-left:1px solid var(--line); background:#0d1320; padding:16px; overflow:auto; max-height:calc(100vh - 53px); position:sticky; top:53px; }
+  h2 { font-size:12px; letter-spacing:.12em; color:var(--dim); margin:0 0 10px; }
+  #map svg { width:100%; height:auto; display:block; }
+  .member { display:flex; gap:10px; align-items:flex-start; padding:8px 0; border-bottom:1px solid var(--line); }
+  .av { width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:11px; color:#0b0f17; flex:none; }
+  .member .name { font-weight:700; }
+  .member .info { flex:1; min-width:0; }
+  .member .line { color:var(--dim); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pill { flex:none; font-size:11px; border:1px solid #374151; border-radius:999px; padding:1px 8px; color:var(--dim); white-space:nowrap; }
+  .pill.working { border-color:var(--green); color:var(--green); }
+  .pill.blocked, .pill.failed { border-color:var(--red); color:var(--red); }
+  .pill.done { border-color:#60a5fa; color:#60a5fa; }
+  .feed { margin-top:18px; }
+  .item { padding:7px 0; border-bottom:1px solid var(--line); font-size:13px; }
+  .item .who { font-weight:700; }
+  .item .meta { color:var(--dim); font-size:11px; }
+  .item.block, .item.fail { color:#fca5a5; }
+  .item .txt { word-break:break-word; }
+  .board { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; }
+  .stage { border:1px solid #374151; border-radius:10px; padding:10px 12px; background:var(--panel); }
+  .stage.done { border-color:#15803d; }
+  .stage.doing { border-color:var(--yellow); box-shadow:0 0 0 1px var(--yellow) inset; }
+  .stage .t { font-weight:600; }
+  .stage .o { color:var(--dim); font-size:12px; }
+  .empty { color:var(--dim); }
+  .hint { color:var(--dim); font-size:12px; }
+  code { background:#1f2937; padding:1px 5px; border-radius:4px; }
+  @media (max-width: 1000px) { main { grid-template-columns:1fr; } .right { position:static; max-height:none; border-left:none; } .board { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏢 Agent Office</h1>
+  <span class="sub">Onlayn do'kon jamoasi — tepadan ko'rinish</span>
+  <span class="live"><span id="liveDot" class="dot"></span><span id="liveText">ulanmoqda…</span></span>
+</header>
+<main>
+  <section class="left">
+    <div id="map"></div>
+    <div>
+      <h2>BOSQICHLAR</h2>
+      <div id="board" class="board"></div>
+    </div>
+    <p class="hint">Ma'lumot Claude Code hook'laridan keladi (<code>.claude/hooks/office-notify.sh</code>). Server: <code>java tools/agent-office/AgentOffice.java</code></p>
+  </section>
+  <aside class="right">
+    <h2>JAMOA</h2>
+    <div id="team"></div>
+    <div class="feed">
+      <h2>FAOLIYAT</h2>
+      <div id="feed"><p class="empty">Hali faoliyat yo'q. Claude Code'da ish boshlang.</p></div>
+    </div>
+  </aside>
+</main>
+
+<script>
+'use strict';
+
+// ── Jamoa va xonalar ────────────────────────────────────────────────────
+const TEAM = [
+  { name: 'main',          label: 'bosh sessiya',  role: "Rejalashtiradi va yo'naltiradi", room: 'Boshqaruv xonasi', note: 'Reja, commit, tasdiq',      initials: 'BS', color: '#a78bfa', floor: '#2a2440' },
+  { name: 'backend-dev',   label: 'backend-dev',   role: 'Java · Spring Boot',             room: 'Backend',          note: "API va ma'lumotlar bazasi", initials: 'BE', color: '#60a5fa', floor: '#1e2a3d' },
+  { name: 'mobile-dev',    label: 'mobile-dev',    role: 'Flutter',                        room: 'Mobil',            note: 'Xaridor va admin ekranlari', initials: 'MO', color: '#34d399', floor: '#1c3a31' },
+  { name: 'bot-dev',       label: 'bot-dev',       role: 'Telegram bot',                   room: 'Bot',              note: 'Xabarnomalar',              initials: 'BT', color: '#22d3ee', floor: '#173540' },
+  { name: 'devops-dev',    label: 'devops-dev',    role: 'Docker · deploy',                room: 'DevOps',           note: 'Compose, .env, deploy',     initials: 'DO', color: '#fb923c', floor: '#3d2a1c' },
+  { name: 'tz-reviewer',   label: 'tz-reviewer',   role: "TZ bo'yicha tekshiruv",          room: 'TZ laboratoriya',  note: 'Talab bajarildimi',         initials: 'TZ', color: '#c084fc', floor: '#33233f' },
+  { name: 'code-reviewer', label: 'code-reviewer', role: 'Diff review',                    room: 'Code review',      note: 'Xato va xavfsizlik',        initials: 'CR', color: '#f87171', floor: '#3d1f24' },
+];
+const BY_NAME = Object.fromEntries(TEAM.map(m => [m.name, m]));
+const STAGE_OWNER = { 1: 'main', 2: 'backend-dev', 3: 'backend-dev', 4: 'devops-dev', 5: 'bot-dev', 6: 'mobile-dev', 7: 'backend-dev', 8: 'devops-dev' };
+const STATUS_UZ = { idle: "bo'sh", working: 'ishlayapti', blocked: 'bloklandi', done: 'tugatdi', failed: 'xato bilan tugadi' };
+const FEED_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Bash', 'Agent', 'Task', 'TaskUpdate', 'TaskCreate', 'TodoWrite']);
+
+// ── Holat ───────────────────────────────────────────────────────────────
+const agents = {};            // name → {status, task, step, since, doneCount, note}
+const idMap = {};             // agent_id → name
+const claims = {};            // tool_use_id → name (agent frontmatter hook'i aniq aytgan)
+const taskStatus = {};        // "2" → "in_progress"
+let feed = [];
+let stages = [];
+let lastId = 0;               // qayta ulanganda tarix takrorlanmasin
+
+const blank = () => ({ status: 'idle', task: '', step: '', since: 0, doneCount: 0, note: '' });
+const A = name => (agents[name] ??= blank());
+const short = (s, n) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+const base = p => String(p ?? '').split(/[\\/]/).pop();
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ago = at => { const s = Math.max(0, Math.round((Date.now() - at) / 1000)); if (s < 60) return s + 's'; const m = Math.round(s / 60); return m < 60 ? m + 'm' : Math.round(m / 60) + ' soat'; };
+const known = name => BY_NAME[name] ? name : (name || 'agent');
+
+function describe(tool, input) {
+  input = input || {};
+  switch (tool) {
+    case 'Bash': return '$ ' + short(input.command, 70);
+    case 'Edit': case 'MultiEdit': return 'tahrirlayapti ' + base(input.file_path);
+    case 'Write': return 'yozyapti ' + base(input.file_path);
+    case 'Read': return "o'qiyapti " + base(input.file_path);
+    case 'Grep': return 'qidiryapti «' + short(input.pattern, 30) + '»';
+    case 'Glob': return 'fayllar ' + short(input.pattern, 30);
+    case 'Agent': case 'Task': return 'agent: ' + short(input.description || input.subagent_type, 50);
+    case 'TaskUpdate': return 'vazifa #' + (input.taskId ?? '') + ' → ' + (input.status || input.subject || '');
+    case 'TaskCreate': return 'yangi vazifa: ' + short(input.subject, 40);
+    default: return tool || 'ish';
+  }
+}
+
+function addFeed(at, who, kind, text) {
+  feed.push({ at, who, kind, text });
+  if (feed.length > 200) feed = feed.slice(-200);
+}
+
+function startAgent(name, at, task) {
+  const a = A(name);
+  if (a.status !== 'working' && a.status !== 'blocked') a.since = at;
+  a.status = 'working'; a.task = task || a.task; a.note = '';
+}
+
+function toolStep(name, at, data) {
+  const a = A(name);
+  const step = describe(data.tool_name, data.tool_input);
+  if (a.status !== 'working') a.since = at;
+  a.status = 'working'; a.step = step; a.note = '';
+  if (FEED_TOOLS.has(data.tool_name)) addFeed(at, name, 'step', step);
+  if (name === 'main' && data.tool_name === 'TaskUpdate' && data.tool_input && data.tool_input.status) {
+    taskStatus[String(data.tool_input.taskId)] = data.tool_input.status;
+  }
+}
+
+// ── Hodisalarni qabul qilish ────────────────────────────────────────────
+function handle(ev) {
+  const d = ev.data || {};
+  const at = ev.at;
+  const hook = d.hook_event_name;
+
+  if (ev.kind === 'block') {
+    const h = d.hook || {};
+    const who = known(ev.agent !== 'auto' ? ev.agent : (claims[h.tool_use_id] || idMap[h.agent_id] || 'main'));
+    const a = A(who);
+    a.status = 'blocked'; a.note = short(d.message, 60);
+    addFeed(at, who, 'block', short(d.message, 160));
+    return;
+  }
+
+  if (hook === 'SubagentStart') {
+    const who = known(d.agent_type);
+    if (d.agent_id) idMap[d.agent_id] = who;
+    startAgent(who, at, d.description || '');
+    A(who).step = 'boshladi';
+    addFeed(at, who, 'start', 'boshladi');
+    return;
+  }
+  if (hook === 'SubagentStop') {
+    const who = known(d.agent_type || idMap[d.agent_id]);
+    const a = A(who);
+    a.status = 'done'; a.step = ''; a.note = ''; a.doneCount += 1;
+    addFeed(at, who, 'done', 'tugatdi');
+    return;
+  }
+  if (hook === 'UserPromptSubmit') {
+    startAgent('main', at, 'suhbat');
+    addFeed(at, 'main', 'start', 'yangi so\'rov: ' + short(d.prompt, 80));
+    return;
+  }
+  if (hook === 'Stop') {
+    const a = A('main');
+    if (a.status !== 'blocked') { a.status = 'idle'; a.step = ''; }
+    return;
+  }
+  if (hook === 'PreToolUse') {
+    if (ev.agent !== 'auto') {
+      // Agentning o'z frontmatter hook'i — aniq kim ekanini biladi.
+      const who = known(ev.agent);
+      if (d.tool_use_id) claims[d.tool_use_id] = who;
+      if (d.agent_id) idMap[d.agent_id] = who;
+      toolStep(who, at, d);
+      return;
+    }
+    // Loyiha darajasidagi hook — kim chaqirganini aniqlaymiz.
+    const direct = d.agent_type ? known(d.agent_type) : idMap[d.agent_id];
+    if (direct) { toolStep(direct, at, d); return; }
+    // agent_id yo'q: agent hook'i shu chaqiruvni egallab olishini biroz kutamiz.
+    setTimeout(() => { if (!claims[d.tool_use_id]) { toolStep('main', at, d); render(); } }, 400);
+  }
+}
+
+// ── Xarita (SVG) ────────────────────────────────────────────────────────
+const RW = 250, RH = 180, GAP = 18, PAD = 18;
+
+function bubble(x, y, text, alert) {
+  const t = short(text, 34);
+  const w = Math.min(RW - 20, 16 + t.length * 6.4);
+  const fill = alert ? '#ffe4e6' : '#fdf6e3';
+  return `<g><rect x="${x - w / 2}" y="${y - 22}" width="${w}" height="22" rx="6" fill="${fill}" stroke="#00000033"/>` +
+    `<path d="M${x - 5} ${y} L${x} ${y + 6} L${x + 5} ${y} Z" fill="${fill}"/>` +
+    `<text x="${x}" y="${y - 7}" font-size="11" text-anchor="middle" fill="#1f2937">${esc(t)}</text></g>`;
+}
+
+function avatar(x, y, m, a) {
+  const busy = a.status === 'working' || a.status === 'blocked';
+  const ring = busy ? `<circle cx="${x}" cy="${y}" r="17" fill="none" stroke="${m.color}" stroke-width="2"><animate attributeName="r" values="17;25;17" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.9;0;0.9" dur="1.6s" repeatCount="indefinite"/></circle>` : '';
+  const bob = busy ? `<animateTransform attributeName="transform" type="translate" values="0 0;0 -2;0 0" dur="0.9s" repeatCount="indefinite"/>` : '';
+  const alert = a.status === 'blocked' ? `<circle cx="${x + 14}" cy="${y - 14}" r="8" fill="#ef4444"/><text x="${x + 14}" y="${y - 10}" font-size="11" font-weight="bold" text-anchor="middle" fill="#fff">!</text>` : '';
+  const tip = m.label + ' — ' + (STATUS_UZ[a.status] || a.status) + (a.step ? ': ' + a.step : '');
+  return `<g><title>${esc(tip)}</title>${ring}<g>${bob}<circle cx="${x}" cy="${y}" r="15" fill="${m.color}" stroke="#0b0f17" stroke-width="2"/>` +
+    `<text x="${x}" y="${y + 4}" font-size="11" font-weight="bold" text-anchor="middle" fill="#0b0f17">${m.initials}</text></g>${alert}` +
+    `<text x="${x}" y="${y + 30}" font-size="11" font-weight="bold" text-anchor="middle" fill="#e5e7eb">${esc(m.label)}</text></g>`;
+}
+
+function room(col, row, title, note, floor, lit, inner) {
+  const x = PAD + col * (RW + GAP), y = PAD + row * (RH + GAP);
+  return `<g transform="translate(${x},${y})"><rect width="${RW}" height="${RH}" rx="10" fill="${floor}" stroke="#475569" stroke-width="3"/>` +
+    `<text x="14" y="24" font-size="14" font-weight="bold" fill="#f1f5f9">${esc(title)}</text>` +
+    `<text x="14" y="40" font-size="10" fill="#94a3b8">${esc(note)}</text>` +
+    `<circle cx="${RW - 18}" cy="22" r="7" fill="${lit ? '#22c55e' : '#4b5563'}"/>${inner}</g>`;
+}
+
+function buildSvg() {
+  const W = PAD * 2 + RW * 4 + GAP * 3, H = PAD * 2 + RH * 2 + GAP;
+  const lounge = [], rooms = [];
+  TEAM.forEach((m, i) => {
+    const a = agents[m.name] || blank();
+    const busy = a.status === 'working' || a.status === 'blocked';
+    let inner = `<rect x="${RW / 2 - 55}" y="78" width="110" height="34" rx="5" fill="#8b5e34" stroke="#5b3a1e"/><rect x="${RW / 2 - 30}" y="84" width="60" height="8" rx="2" fill="#1f2937"/>`;
+    if (busy) {
+      const say = a.status === 'blocked' ? (a.note || 'Yordam kerak') : (a.step || a.task || 'ishlayapti');
+      inner += avatar(RW / 2, 132, m, a) + bubble(RW / 2, 70, say, a.status === 'blocked');
+    } else {
+      inner += `<circle cx="${RW / 2}" cy="132" r="14" fill="#1f2937" stroke="#475569"/>`;
+      lounge.push(m);
+    }
+    rooms.push(room(i % 4, Math.floor(i / 4), m.room, m.note, m.floor, busy, inner));
+  });
+  const step = lounge.length ? (RW - 40) / lounge.length : 0;
+  let li = `<ellipse cx="${RW / 2}" cy="74" rx="${RW / 2 - 30}" ry="14" fill="#5b4b8a" opacity="0.7"/>`;
+  lounge.forEach((m, k) => {
+    const a = agents[m.name] || blank();
+    const x = 20 + step * k + step / 2, y = k % 2 === 0 ? 122 : 144;
+    li += avatar(x, y, m, a);
+    if (a.doneCount > 0) li += bubble(x, y - 22, '✓ ' + a.doneCount, a.status === 'failed');
+  });
+  rooms.push(room(3, 1, 'Dam olish zali', "Bo'sh va navbatdagi agentlar", '#33291c', false, li));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, sans-serif" role="img" aria-label="Agent Office xaritasi"><rect width="${W}" height="${H}" rx="12" fill="#0f141c"/>${rooms.join('')}</svg>`;
+}
+
+// ── Chizish ─────────────────────────────────────────────────────────────
+function stageState(s) {
+  if (s.isDone || taskStatus[String(s.num)] === 'completed') return 'done';
+  if (taskStatus[String(s.num)] === 'in_progress') return 'doing';
+  const owner = STAGE_OWNER[s.num], a = agents[owner];
+  const firstOpen = stages.find(x => !x.isDone && taskStatus[String(x.num)] !== 'completed');
+  if (owner !== 'main' && a && (a.status === 'working' || a.status === 'blocked') && firstOpen && firstOpen.num === s.num) return 'doing';
+  return 'todo';
+}
+
+function render() {
+  document.getElementById('map').innerHTML = buildSvg();
+
+  document.getElementById('team').innerHTML = TEAM.map(m => {
+    const a = agents[m.name] || blank();
+    const line = a.status === 'blocked' ? a.note : a.status === 'working' ? (a.step || a.task) : (a.doneCount ? 'Tugatgan: ' + a.doneCount + ' ta' : m.role);
+    const time = (a.status === 'working' || a.status === 'blocked') && a.since ? ' · ' + ago(a.since) : '';
+    return `<div class="member"><div class="av" style="background:${m.color}">${m.initials}</div>` +
+      `<div class="info"><div class="name">${esc(m.label)}</div><div class="line">${esc(line)}</div></div>` +
+      `<span class="pill ${a.status}">${esc(STATUS_UZ[a.status] || a.status)}${esc(time)}</span></div>`;
+  }).join('');
+
+  const icon = { start: '▶', step: '·', block: '🛑', done: '✓', fail: '✗' };
+  const items = feed.slice(-60).reverse();
+  document.getElementById('feed').innerHTML = items.length ? items.map(f =>
+    `<div class="item ${f.kind}"><div><span class="who">${icon[f.kind] || '·'} ${esc(f.who === 'main' ? 'bosh sessiya' : f.who)}</span> ` +
+    `<span class="meta">${esc(ago(f.at))} oldin</span></div><div class="txt">${esc(f.text)}</div></div>`).join('')
+    : `<p class="empty">Hali faoliyat yo'q. Claude Code'da ish boshlang.</p>`;
+
+  const mark = { done: '✅', doing: '▶', todo: '⏳' };
+  document.getElementById('board').innerHTML = stages.map(s => {
+    const st = stageState(s), owner = STAGE_OWNER[s.num] || '';
+    return `<div class="stage ${st}"><div class="t">${mark[st]} ${s.num}. ${esc(s.title)}</div><div class="o">${esc(owner === 'main' ? 'bosh sessiya' : owner)}</div></div>`;
+  }).join('');
+}
+
+// ── SKILL.md dan bosqichlar ─────────────────────────────────────────────
+async function loadStages() {
+  try {
+    const md = await (await fetch('/skill', { cache: 'no-store' })).text();
+    const out = [];
+    for (const m of md.matchAll(/^- \[( |x|X)\] \*\*(\d+)\.\s*([^*]+)\*\*/gm)) out.push({ num: +m[2], title: m[3].trim(), isDone: m[1] !== ' ' });
+    if (out.length) stages = out;
+  } catch { /* server vaqtincha yo'q */ }
+  render();
+}
+
+// ── Jonli ulanish ───────────────────────────────────────────────────────
+function connect() {
+  const es = new EventSource('/stream');
+  const dot = document.getElementById('liveDot'), txt = document.getElementById('liveText');
+  es.onopen = () => { dot.classList.add('on'); txt.textContent = 'jonli'; };
+  es.onerror = () => { dot.classList.remove('on'); txt.textContent = 'uzildi — qayta ulanmoqda…'; };
+  es.onmessage = msg => {
+    try { const ev = JSON.parse(msg.data); if (ev.id <= lastId) return; lastId = ev.id; handle(ev); render(); }
+    catch (e) { console.warn('Hodisani o\'qib bo\'lmadi', e); }
+  };
+}
+
+loadStages();
+setInterval(loadStages, 10000);
+setInterval(render, 5000);
+connect();
+</script>
+</body>
+</html>
