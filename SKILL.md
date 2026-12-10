@@ -24,7 +24,7 @@ description: "Loyiha 4: Onlayn do‘kon — bot, mobil ilova va backend, Uzum va
 - [x] **3. Backend: savat va buyurtma**
   - Ish: Savat, buyurtma berish, holatlar, qoldiqni kamaytirish, buyurtmalar tarixi.
   - Tayyor: Qoldiqdan ortiq buyurtma rad etiladi; holat o'tishlari sinalgan.
-- [ ] **4. Docker Compose**
+- [x] **4. Docker Compose**
   - Ish: Backend, baza va bot uchun compose, `.env.example`.
   - Tayyor: `docker compose up` bitta buyruqda hammasini ko'taradi.
 - [ ] **5. Telegram bot**
@@ -67,3 +67,6 @@ Bosqichlar davomida qabul qilingan muhim tanlovlar shu yerga sana bilan yoziladi
 - 2026-12-10 — **3-bosqich: buyurtmada savat qatorlari `FOR UPDATE`** bilan qulflanadi (bitta savatdan ikki parallel buyurtma chiqmaydi), mahsulotlar id tartibida (deadlock yo'q).
 - 2026-12-10 — **3-bosqich: bot uchun alohida security zanjiri** — `/api/bot/**` faqat `X-Bot-Token` (SHA-256 + `MessageDigest.isEqual`), JWT u yerda ishlamaydi, bot tokeni boshqa yo'llarda hech narsa bermaydi. Token berilmasa bot endpointlari doim 401.
 - 2026-12-10 — **3-bosqich: Telegram bog'lash kodiga limit — in-memory, chat bo'yicha** (`TelegramLinkAttemptLimiter`): 5 urinish → 15 daqiqa `429 TOO_MANY_REQUESTS` + `Retry-After`, blokda to'g'ri kod ham rad etiladi, muvaffaqiyatda nollanadi. Urinish kod tekshirilishidan oldin atomik (`compute`) hisoblanadi — parallel so'rovlar limitni aylanib o'tmaydi. Bazada emas: bitta backend nusxasi yetarli, qayta ishga tushganda hisob yo'qolishi xavfsiz (kod 10 daqiqada eskiradi). `BOT_SERVICE_TOKEN` < 32 belgi → backend ishga tushmaydi.
+- 2026-12-10 — **4-bosqich: tarmoqlar ajratilgan** — `data` (backend ↔ db) va `api` (bot ↔ backend); DB porti host'ga ochilmaydi. Bot bazani tarmoq darajasida ham ko'ra olmaydi.
+- 2026-12-10 — **4-bosqich: `.env.example` da maxfiy qiymatlar bo'sh**, compose'da `${VAR:?}` — to'ldirilmagan `.env` bilan ishga tushmaydi (ma'lum namunaviy kalit bilan ishlab ketish xavfi yo'q).
+- 2026-12-10 — **4-bosqich: bot skeleti** (Spring Boot, web'siz) — compose'dagi `bot` servisi real yig'ilib ishga tushishi uchun. Hozircha faqat backend'ga ulanish va `X-Bot-Token` ni tekshiradi; Telegram mantiqi — 5-bosqich. `TELEGRAM_BOT_TOKEN` hozircha ixtiyoriy, 5-bosqichda majburiy bo'ladi.

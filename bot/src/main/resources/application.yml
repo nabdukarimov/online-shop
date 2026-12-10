@@ -1,0 +1,11 @@
+# Bot faqat backend API bilan ishlaydi — baza sozlamalari bu yerda bo'lmaydi.
+spring:
+  application:
+    name: shop-bot
+  main:
+    web-application-type: none
+
+app:
+  backend-url: ${BACKEND_URL:http://localhost:8080}
+  # backend'dagi BOT_SERVICE_TOKEN bilan bir xil; X-Bot-Token sarlavhasida yuboriladi
+  service-token: ${BOT_SERVICE_TOKEN:}

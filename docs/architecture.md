@@ -118,8 +118,24 @@ stateDiagram-v2
 | Transport | Lokal ishga tushirishda HTTP (`:8080`; Android'da faqat debug build uchun cleartext ruxsati). Serverga deployda (8-bosqich) backend oldida HTTPS reverse-proxy (Caddy) turadi va APK `https://` manzil bilan yig'iladi |
 | Bot ↔ DB | Bot konteyneriga DB o'zgaruvchilari berilmaydi |
 
-## 5. Ishga tushirish (4-bosqichda to'ldiriladi)
+## 5. Ishga tushirish (Docker Compose)
 
+```bash
+cp .env.example .env        # bo'sh qiymatlarni to'ldiring (pastga qarang)
+docker compose up -d --build
+docker compose ps           # db va backend — healthy, bot — Up
 ```
-docker compose up -d --build   →  db → backend (healthy) → bot
-```
+
+Tartib: `db` (`pg_isready` → healthy) → `backend` (`/actuator/health` → healthy) → `bot`.
+Backend `http://localhost:${BACKEND_PORT:-8080}` da ochiladi.
+
+| Qaror | Nega |
+|---|---|
+| Ikki tarmoq: `data` (backend ↔ db) va `api` (bot ↔ backend) | Bot `db` konteynerini hatto nomi bo'yicha topa olmaydi. «Bot bazaga ulanmaydi» qoidasi kod darajasida emas, infratuzilma darajasida ham kafolatlanadi |
+| DB porti host'ga ochilmaydi | Bazaga faqat backend ulanadi |
+| `.env.example` da parol va kalitlar bo'sh, compose'da `${VAR:?...}` | `.env` to'ldirilmasa compose aniq xato bilan to'xtaydi. Hammaga ma'lum «change-me» kalit bilan ishlab ketish imkoni yo'q |
+| Multi-stage Dockerfile (Maven → `eclipse-temurin:21-jre`), `app` foydalanuvchisi | Image kichik, ichida manba kodi va kompilyator yo'q, jarayon root emas |
+| Nomlangan volume'lar: `db-data`, `uploads` | `docker compose down` dan keyin ham ma'lumot va rasmlar saqlanadi (`down -v` ularni o'chiradi) |
+| Image yig'ishda testlar o'tkazilmaydi | Backend testlari haqiqiy PostgreSQL talab qiladi; ular alohida ishga tushiriladi (`backend/README.md`) |
+
+Kalitlarni yaratish: `openssl rand -hex 32` (`JWT_SECRET` va `BOT_SERVICE_TOKEN` uchun — har biriga alohida).

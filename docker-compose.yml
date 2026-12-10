@@ -1,0 +1,66 @@
+# Bitta buyruq (US-4.11):  docker compose up -d --build
+# Tartib: db (healthy) → backend (healthy) → bot
+# Barcha maxfiy qiymatlar .env faylidan olinadi (namunasi: .env.example).
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-shop}
+      POSTGRES_USER: ${POSTGRES_USER:?.env da POSTGRES_USER yo'q}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env da POSTGRES_PASSWORD yo'q}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # Port tashqariga ochilmaydi: bazaga faqat backend ulanadi.
+    networks: [data]
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-shop}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?.env da JWT_SECRET yo'q}
+      ADMIN_PHONE: ${ADMIN_PHONE:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      BOT_SERVICE_TOKEN: ${BOT_SERVICE_TOKEN:?.env da BOT_SERVICE_TOKEN yo'q}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+    volumes:
+      - uploads:/data/uploads
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    # healthcheck Dockerfile'da: GET /actuator/health
+    networks: [data, api]
+
+  bot:
+    build: ./bot
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    # Bazaga oid o'zgaruvchi YO'Q va bot "data" tarmog'ida emas —
+    # db konteynerini hatto ko'ra olmaydi. Faqat backend API orqali ishlaydi.
+    environment:
+      BACKEND_URL: http://backend:8080
+      BOT_SERVICE_TOKEN: ${BOT_SERVICE_TOKEN}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      ADMIN_CHAT_ID: ${ADMIN_CHAT_ID:-}
+    networks: [api]
+
+volumes:
+  db-data:   # PostgreSQL ma'lumotlari — konteyner qayta yaratilsa ham saqlanadi
+  uploads:   # mahsulot rasmlari
+
+networks:
+  data:      # backend ↔ db
+  api:       # bot ↔ backend
